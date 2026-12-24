@@ -1,0 +1,144 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dengar Bersama - DJ Haris Nugraha</title>
+<style>
+*{box-sizing:border-box;font-family:Arial}body{margin:0;background:#0b0b12;color:#fff}
+.wrap{max-width:720px;margin:auto;padding:18px}h1{color:#ffe600;text-align:center}
+button{background:#ffe600;color:#000;border:0;padding:12px 18px;border-radius:50px;font-weight:bold}
+button.gelap{background:#222;color:#ffe600;border:1px solid #ffe600}
+input{width:100%;padding:13px;border-radius:12px;border:1px solid #444;background:#171722;color:#fff;margin:8px 0}
+.kartu{background:#171722;border:1px solid #333;border-radius:18px;padding:16px;margin:12px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+#pesan{height:260px;overflow:auto;background:#101018;border-radius:14px;padding:12px}
+.balon{background:#242433;padding:9px 12px;border-radius:14px;margin:8px 0}
+small{color:#aaa}label{display:flex;justify-content:space-between;padding:10px 0}
+audio{width:100%;margin:12px 0}.sembunyi{display:none}
+</style></head><body><div class="wrap">
+<h1>🎧 Dengar Bersama</h1>
+<div id="awal">
+<input id="nama" placeholder="Nama kamu">
+<div class="row"><button onclick="tampilBuat()">+ Buka ruang</button>
+<button class="gelap" onclick="gabungKode()">Gabung dengan kode</button></div>
+<div id="buat" class="kartu sembunyi"><h3>Ruang baru</h3>
+<input id="namaRuang" placeholder="Nama ruang">
+<label>Tampilkan di Ruang aktif <input type="checkbox" id="publik" checked style="width:auto"></label>
+<label>Semua boleh mengatur musik <input type="checkbox" id="semuaAtur" style="width:auto"></label>
+<label>Anggota boleh minta lagu <input type="checkbox" id="bolehMinta" checked style="width:auto"></label>
+<button onclick="buatRuang()">Buat</button></div>
+<h3>Ruang aktif</h3><div id="daftar">Memuat...</div>
+</div>
+
+<div id="ruang" class="sembunyi">
+<div class="row"><h2 id="judulRuang" style="flex:4"></h2>
+<button class="gelap" onclick="menu()">⋮</button></div>
+<p><small id="infoRuang"></small></p>
+<div id="menu" class="kartu sembunyi">
+<input id="editNama" placeholder="Nama ruang">
+<label>Tampilkan di Ruang aktif <input type="checkbox" id="mPublik" style="width:auto"></label>
+<label>Semua boleh mengatur musik <input type="checkbox" id="mSemua" style="width:auto"></label>
+<label>Anggota boleh minta lagu <input type="checkbox" id="mMinta" style="width:auto"></label>
+<button onclick="simpanMenu()">Simpan</button>
+<p><button class="gelap" onclick="alert('Pilih anggota dari obrolan untuk dikeluarkan oleh host')">Keluarkan anggota</button></p>
+<p><button class="gelap" onclick="gantiKode()">Ganti kode</button>
+<button class="gelap" onclick="tebak()">Main Tebak Lagu</button></p>
+<p><button onclick="akhiri()" style="background:#e33;color:#fff">Akhiri ruang</button>
+<button onclick="keluar()" style="background:#e33;color:#fff">Keluar</button></p></div>
+
+<div class="kartu"><b id="judulLagu"></b><br><small>Dj HarrisNugraha</small>
+<audio id="audio" controls></audio>
+<p id="pengatur"></p>
+<div class="row"><button onclick="berikutnya()">Berikutnya</button>
+<button class="gelap" onclick="tambahLagu()">Tambah lagu</button>
+<button class="gelap" onclick="mintaLagu()">Permintaan</button>
+<button class="gelap" onclick="undang()">Undang</button></div>
+<div id="listLagu"></div><div id="permintaan"></div></div>
+
+<h3>Obrolan ruang</h3><div id="pesan"></div>
+<form id="kirim"><div class="row"><input id="isi" placeholder="Tulis pesan" style="flex:4">
+<button>Kirim</button></div></form>
+</div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig={apiKey:"AIzaSyDJ6kO-iu_JbOxiZmDr4hrvEqUFFF5xsGM",authDomain:"dj-haris-nugraha.firebaseapp.com",projectId:"dj-haris-nugraha",storageBucket:"dj-haris-nugraha.firebasestorage.app",messagingSenderId:"1019477403324",appId:"1:1019477403324:web:037c4c4e50e0b3125b92b9"};
+firebase.initializeApp(firebaseConfig);const db=firebase.firestore();
+const lagu=[
+["AKIMILAKUO'LO ANJAY","AKIMILAKUO'LO ANJAY (Dj HarrisNugraha).mp3"],
+["Dua Tahun Ngana Se Tinggal","Dua Tahun Ngana Se Tinggal Ngana So Pigi (Dj HarrisNugraha).mp3"],
+["Hate Sabe Merindu","Hate Sabe Merindu (Dj HarrisNugraha).mp3"],
+["Ko Mama Larang","Ko Mama Larang (Dj HarrisNugraha).mp3"],
+["Minangkabau Tanah Nan Den Cinton","MINANGKABAU TANAH NAN DEN CINTON (Dj HarrisNugraha).mp3"],
+["Sa Pamit Mo Pulang","SA PAMIT MO PULANG (Dj HarrisNugraha).mp3"],
+["Sakit Yang Sa Rasa","Sakit Yang Sa Rasa Kini Kau Pergi (Dj HarrisNugraha).mp3"]];
+const $=id=>document.getElementById(id);
+let nama=localStorage.getItem('nama')||'',uid=localStorage.getItem('uid')||Math.random().toString(36).slice(2);
+localStorage.setItem('uid',uid);$('nama').value=nama;
+let ruangId='',data=null,lepas=null,lepasChat=null;
+const kodeAcak=()=>Math.random().toString(36).slice(2,8).toUpperCase();
+function ambilNama(){nama=$('nama').value.trim();if(!nama){alert('Isi nama dulu');return false}
+localStorage.setItem('nama',nama);return true}
+function tampilBuat(){if(ambilNama())$('buat').classList.toggle('sembunyi')}
+async function buatRuang(){if(!ambilNama())return;
+const d={nama:$('namaRuang').value.trim()||'Ruang '+nama,host:nama,hostId:uid,kode:kodeAcak(),
+publik:$('publik').checked,semuaAtur:$('semuaAtur').checked,bolehMinta:$('bolehMinta').checked,
+lagu:3,main:false,posisi:0,diubah:Date.now(),pendengar:1,permintaan:[]};
+const r=await db.collection('dengar_ruang').add(d);masuk(r.id)}
+async function gabungKode(){if(!ambilNama())return;const k=prompt('Masukkan kode ruang');if(!k)return;
+const s=await db.collection('dengar_ruang').where('kode','==',k.trim().toUpperCase()).limit(1).get();
+if(s.empty)return alert('Kode tidak ditemukan');masuk(s.docs[0].id)}
+db.collection('dengar_ruang').where('publik','==',true).onSnapshot(s=>{
+$('daftar').innerHTML=s.empty?'Belum ada ruang aktif':'';
+s.forEach(doc=>{const d=doc.data(),div=document.createElement('div');div.className='kartu';
+div.innerHTML='<b></b><br><small>@'+d.host+' • '+(d.pendengar||1)+' pendengar</small>';
+div.querySelector('b').textContent=d.nama;
+div.onclick=()=>{if(ambilNama())masuk(doc.id)};$('daftar').appendChild(div)})});
+function bolehAtur(){return data&&(data.hostId==uid||data.semuaAtur)}
+async function masuk(id){ruangId=id;$('awal').classList.add('sembunyi');$('ruang').classList.remove('sembunyi');
+await db.collection('dengar_ruang').doc(id).update({pendengar:firebase.firestore.FieldValue.increment(1)}).catch(()=>{});
+lepas=db.collection('dengar_ruang').doc(id).onSnapshot(doc=>{
+if(!doc.exists){alert('Ruang sudah diakhiri');location.reload();return}
+data=doc.data();$('judulRuang').textContent=data.nama;
+$('infoRuang').textContent='Kode: '+data.kode+' • Host: @'+data.host+' • '+(data.pendengar||1)+' pendengar';
+$('judulLagu').textContent=lagu[data.lagu][0];
+$('pengatur').textContent=data.hostId==uid?'Kamu yang mengatur musik':'Host yang mengatur musik';
+$('editNama').value=data.nama;$('mPublik').checked=data.publik;$('mSemua').checked=data.semuaAtur;$('mMinta').checked=data.bolehMinta;
+const a=$('audio'),src='musik/'+encodeURIComponent(lagu[data.lagu][1]);
+if(!a.src.endsWith(src))a.src=src;
+const target=data.posisi+(data.main?(Date.now()-data.diubah)/1000:0);
+if(Math.abs(a.currentTime-target)>2.5)a.currentTime=target;
+if(data.main)a.play().catch(()=>{});else a.pause();
+$('permintaan').innerHTML='<small>Permintaan: '+((data.permintaan||[]).join(', ')||'-')+'</small>'});
+lepasChat=db.collection('dengar_ruang').doc(id).collection('pesan').orderBy('waktu').limit(100)
+.onSnapshot(s=>{$('pesan').innerHTML='';s.forEach(doc=>{const d=doc.data(),div=document.createElement('div');
+div.className='balon';div.innerHTML='<b></b><br>';div.querySelector('b').textContent=d.nama;
+div.append(document.createTextNode(d.isi));$('pesan').appendChild(div)});
+$('pesan').scrollTop=$('pesan').scrollHeight})}
+async function ubah(x){if(!bolehAtur())return alert('Hanya host yang boleh mengatur musik');
+await db.collection('dengar_ruang').doc(ruangId).update({...x,diubah:Date.now()})}
+$('audio').onplay=()=>{if(bolehAtur()&&data&&!data.main)ubah({main:true,posisi:$('audio').currentTime})};
+$('audio').onpause=()=>{if(bolehAtur()&&data&&data.main)ubah({main:false,posisi:$('audio').currentTime})};
+$('audio').onended=()=>berikutnya();
+function berikutnya(){if(data)ubah({lagu:(data.lagu+1)%lagu.length,main:true,posisi:0})}
+function tambahLagu(){$('listLagu').innerHTML='';lagu.forEach((l,i)=>{const b=document.createElement('button');
+b.className='gelap';b.textContent=l[0];b.style.margin='5px';
+b.onclick=()=>ubah({lagu:i,main:true,posisi:0});$('listLagu').appendChild(b)})}
+async function mintaLagu(){if(!data.bolehMinta)return alert('Permintaan lagu dimatikan host');
+const p=prompt('Minta lagu apa?');if(p)await db.collection('dengar_ruang').doc(ruangId)
+.update({permintaan:firebase.firestore.FieldValue.arrayUnion(nama+': '+p)})}
+function undang(){navigator.clipboard&&navigator.clipboard.writeText(location.href+' Kode: '+data.kode);
+alert('Kode ruang: '+data.kode)}
+function menu(){$('menu').classList.toggle('sembunyi')}
+async function simpanMenu(){if(data.hostId!=uid)return alert('Hanya host');
+await db.collection('dengar_ruang').doc(ruangId).update({nama:$('editNama').value,
+publik:$('mPublik').checked,semuaAtur:$('mSemua').checked,bolehMinta:$('mMinta').checked})}
+async function gantiKode(){if(data.hostId==uid)await db.collection('dengar_ruang').doc(ruangId).update({kode:kodeAcak()})}
+async function akhiri(){if(data.hostId!=uid)return alert('Hanya host');
+if(confirm('Akhiri ruang?'))await db.collection('dengar_ruang').doc(ruangId).delete()}
+function keluar(){location.reload()}
+function tebak(){const j=prompt('Tebak judul lagu yang sedang diputar');
+alert(j&&lagu[data.lagu][0].toLowerCase().includes(j.toLowerCase())?'Benar! 🎉':'Belum tepat, coba lagi')}
+$('kirim').onsubmit=async e=>{e.preventDefault();const isi=$('isi').value.trim();if(!isi)return;
+$('isi').value='';await db.collection('dengar_ruang').doc(ruangId).collection('pesan')
+.add({nama,isi,waktu:Date.now()})};
+</script></body></html>
