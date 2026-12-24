@@ -27,7 +27,6 @@ audio{width:100%;margin:12px 0}.sembunyi{display:none}
 <button onclick="buatRuang()">Buat</button></div>
 <h3>Ruang aktif</h3><div id="daftar">Memuat...</div>
 </div>
-
 <div id="ruang" class="sembunyi">
 <div class="row"><h2 id="judulRuang" style="flex:4"></h2>
 <button class="gelap" onclick="menu()">⋮</button></div>
@@ -38,43 +37,38 @@ audio{width:100%;margin:12px 0}.sembunyi{display:none}
 <label>Semua boleh mengatur musik <input type="checkbox" id="mSemua" style="width:auto"></label>
 <label>Anggota boleh minta lagu <input type="checkbox" id="mMinta" style="width:auto"></label>
 <button onclick="simpanMenu()">Simpan</button>
-<p><button class="gelap" onclick="alert('Pilih anggota dari obrolan untuk dikeluarkan oleh host')">Keluarkan anggota</button></p>
 <p><button class="gelap" onclick="gantiKode()">Ganti kode</button>
 <button class="gelap" onclick="tebak()">Main Tebak Lagu</button></p>
 <p><button onclick="akhiri()" style="background:#e33;color:#fff">Akhiri ruang</button>
 <button onclick="keluar()" style="background:#e33;color:#fff">Keluar</button></p></div>
-
 <div class="kartu"><b id="judulLagu"></b><br><small>Dj HarrisNugraha</small>
-<audio id="audio" controls></audio>
-<p id="pengatur"></p>
+<audio id="audio" controls></audio><p id="pengatur"></p>
 <div class="row"><button onclick="berikutnya()">Berikutnya</button>
 <button class="gelap" onclick="tambahLagu()">Tambah lagu</button>
 <button class="gelap" onclick="mintaLagu()">Permintaan</button>
 <button class="gelap" onclick="undang()">Undang</button></div>
 <div id="listLagu"></div><div id="permintaan"></div></div>
-
 <h3>Obrolan ruang</h3><div id="pesan"></div>
 <form id="kirim"><div class="row"><input id="isi" placeholder="Tulis pesan" style="flex:4">
 <button>Kirim</button></div></form>
 </div></div>
-
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 const firebaseConfig={apiKey:"AIzaSyDJ6kO-iu_JbOxiZmDr4hrvEqUFFF5xsGM",authDomain:"dj-haris-nugraha.firebaseapp.com",projectId:"dj-haris-nugraha",storageBucket:"dj-haris-nugraha.firebasestorage.app",messagingSenderId:"1019477403324",appId:"1:1019477403324:web:037c4c4e50e0b3125b92b9"};
 firebase.initializeApp(firebaseConfig);const db=firebase.firestore();
 const lagu=[
-["AKIMILAKUO'LO ANJAY","AKIMILAKUO'LO ANJAY (Dj HarrisNugraha).mp3"],
-["Dua Tahun Ngana Se Tinggal","Dua Tahun Ngana Se Tinggal Ngana So Pigi (Dj HarrisNugraha).mp3"],
-["Hate Sabe Merindu","Hate Sabe Merindu (Dj HarrisNugraha).mp3"],
-["Ko Mama Larang","Ko Mama Larang (Dj HarrisNugraha).mp3"],
-["Minangkabau Tanah Nan Den Cinton","MINANGKABAU TANAH NAN DEN CINTON (Dj HarrisNugraha).mp3"],
-["Sa Pamit Mo Pulang","SA PAMIT MO PULANG (Dj HarrisNugraha).mp3"],
-["Sakit Yang Sa Rasa","Sakit Yang Sa Rasa Kini Kau Pergi (Dj HarrisNugraha).mp3"]];
+["AKIMILAKUO'LO ANJAY","Dj HarrisNugraha - AKIMILAKUO'LO ANJAY.mp3"],
+["Dua Tahun Ngana Se Tinggal","Dj HarrisNugraha - Dua Tahun Ngana Se Tinggal Ngana So Pigi.mp3"],
+["Hate Sabe Merindu","Dj HarrisNugraha - Hate Sabe Merindu.mp3"],
+["Ko Mama Larang","Dj HarrisNugraha - Ko Mama Larang.mp3"],
+["Minangkabau Tanah Nan Den Cinton","Dj HarrisNugraha - MINANGKABAU TANAH NAN DEN CINTON.mp3"],
+["Sa Pamit Mo Pulang","Dj HarrisNugraha - SA PAMIT MO PULANG.mp3"],
+["Sakit Yang Sa Rasa","Dj HarrisNugraha - Sakit Yang Sa Rasa Kini Kau Pergi (feat. LanaRmx).mp3"]];
 const $=id=>document.getElementById(id);
 let nama=localStorage.getItem('nama')||'',uid=localStorage.getItem('uid')||Math.random().toString(36).slice(2);
 localStorage.setItem('uid',uid);$('nama').value=nama;
-let ruangId='',data=null,lepas=null,lepasChat=null;
+let ruangId='',data=null;
 const kodeAcak=()=>Math.random().toString(36).slice(2,8).toUpperCase();
 function ambilNama(){nama=$('nama').value.trim();if(!nama){alert('Isi nama dulu');return false}
 localStorage.setItem('nama',nama);return true}
@@ -95,21 +89,20 @@ div.querySelector('b').textContent=d.nama;
 div.onclick=()=>{if(ambilNama())masuk(doc.id)};$('daftar').appendChild(div)})});
 function bolehAtur(){return data&&(data.hostId==uid||data.semuaAtur)}
 async function masuk(id){ruangId=id;$('awal').classList.add('sembunyi');$('ruang').classList.remove('sembunyi');
-await db.collection('dengar_ruang').doc(id).update({pendengar:firebase.firestore.FieldValue.increment(1)}).catch(()=>{});
-lepas=db.collection('dengar_ruang').doc(id).onSnapshot(doc=>{
+db.collection('dengar_ruang').doc(id).onSnapshot(doc=>{
 if(!doc.exists){alert('Ruang sudah diakhiri');location.reload();return}
 data=doc.data();$('judulRuang').textContent=data.nama;
-$('infoRuang').textContent='Kode: '+data.kode+' • Host: @'+data.host+' • '+(data.pendengar||1)+' pendengar';
+$('infoRuang').textContent='Kode: '+data.kode+' • Host: @'+data.host;
 $('judulLagu').textContent=lagu[data.lagu][0];
 $('pengatur').textContent=data.hostId==uid?'Kamu yang mengatur musik':'Host yang mengatur musik';
 $('editNama').value=data.nama;$('mPublik').checked=data.publik;$('mSemua').checked=data.semuaAtur;$('mMinta').checked=data.bolehMinta;
 const a=$('audio'),src='musik/'+encodeURIComponent(lagu[data.lagu][1]);
-if(!a.src.endsWith(src))a.src=src;
+if(!a.src.endsWith(src)){a.src=src;a.load()}
 const target=data.posisi+(data.main?(Date.now()-data.diubah)/1000:0);
-if(Math.abs(a.currentTime-target)>2.5)a.currentTime=target;
+if(Math.abs(a.currentTime-target)>2.5){try{a.currentTime=target}catch(e){}}
 if(data.main)a.play().catch(()=>{});else a.pause();
 $('permintaan').innerHTML='<small>Permintaan: '+((data.permintaan||[]).join(', ')||'-')+'</small>'});
-lepasChat=db.collection('dengar_ruang').doc(id).collection('pesan').orderBy('waktu').limit(100)
+db.collection('dengar_ruang').doc(id).collection('pesan').orderBy('waktu').limit(100)
 .onSnapshot(s=>{$('pesan').innerHTML='';s.forEach(doc=>{const d=doc.data(),div=document.createElement('div');
 div.className='balon';div.innerHTML='<b></b><br>';div.querySelector('b').textContent=d.nama;
 div.append(document.createTextNode(d.isi));$('pesan').appendChild(div)});
