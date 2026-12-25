@@ -13,6 +13,22 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid #444;backgroun
 .balon{background:#242433;padding:9px 12px;border-radius:14px;margin:8px 0}
 small{color:#aaa}label{display:flex;justify-content:space-between;padding:10px 0}
 audio{width:100%;margin:12px 0}.sembunyi{display:none}
+
+/* List Musik */
+#tombolList{width:100%;margin-top:10px}#tombolList span{display:inline-block;transition:transform .3s}
+#tombolList[aria-expanded=true] span{transform:rotate(180deg)}
+#listLagu{max-height:0;overflow-y:auto;visibility:hidden;transition:max-height .3s ease,visibility .3s;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#listLagu.buka{max-height:320px;visibility:visible;margin-top:8px}
+.lagu{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border-radius:12px;background:none;color:#fff;text-align:left;cursor:pointer}
+.lagu img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none}
+.lagu .teks{flex:1;min-width:0}.lagu b,.lagu small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lagu small{font-weight:normal;margin-top:3px}
+.lagu .ikon{flex:none;width:22px;text-align:center;color:#ffe600}
+.lagu.aktif{background:#2c2c1a}.lagu.aktif b{color:#ffe600}
+.gerak{display:inline-flex;gap:3px;align-items:flex-end;height:16px}
+.gerak i{width:4px;height:16px;background:#ffe600;transform-origin:bottom;animation:naik .8s ease-in-out infinite alternate}
+.gerak i:nth-child(2){animation-delay:-.5s}.gerak i:nth-child(3){animation-delay:-.2s}
+@keyframes naik{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
 </style></head><body><div class="wrap">
 <a href="index.html" style="color:#ffe600;text-decoration:none;font-weight:bold">← Kembali ke halaman utama</a><h1>🎧 Dengar Bersama</h1>
 <div id="awal">
@@ -37,8 +53,7 @@ audio{width:100%;margin:12px 0}.sembunyi{display:none}
 <label>Semua boleh mengatur musik <input type="checkbox" id="mSemua" style="width:auto"></label>
 <label>Anggota boleh minta lagu <input type="checkbox" id="mMinta" style="width:auto"></label>
 <button onclick="simpanMenu()">Simpan</button>
-<p><button class="gelap" onclick="gantiKode()">Ganti kode</button>
-<button class="gelap" onclick="tebak()">Main Tebak Lagu</button></p>
+<p><button class="gelap" onclick="gantiKode()">Ganti kode</button></p>
 <p><button onclick="akhiri()" style="background:#e33;color:#fff">Akhiri ruang</button>
 <button onclick="keluar()" style="background:#e33;color:#fff">Keluar</button></p></div>
 <div class="kartu"><b id="judulLagu"></b><br><small>Dj HarrisNugraha</small>
@@ -47,6 +62,7 @@ audio{width:100%;margin:12px 0}.sembunyi{display:none}
 <button class="gelap" onclick="tambahLagu()">Tambah lagu</button>
 <button class="gelap" onclick="mintaLagu()">Permintaan</button>
 <button class="gelap" onclick="undang()">Undang</button></div>
+<button class="gelap" id="tombolList" aria-expanded="false" aria-controls="listLagu" onclick="bukaList()">List Musik <span>↓</span></button>
 <div id="listLagu"></div><div id="permintaan"></div></div>
 <h3>Obrolan ruang</h3><div id="pesan"></div>
 <form id="kirim"><div class="row"><input id="isi" placeholder="Tulis pesan" style="flex:4">
@@ -66,6 +82,8 @@ const lagu=[
 ["Sa Pamit Mo Pulang","Dj HarrisNugraha - SA PAMIT MO PULANG.mp3"],
 ["Sakit Yang Sa Rasa","Dj HarrisNugraha - Sakit Yang Sa Rasa Kini Kau Pergi (feat. LanaRmx).mp3"]];
 const $=id=>document.getElementById(id);
+// LOGO semua lagu: mau ganti, isi dengan link gambar kamu
+const LOGO_LAGU="data:image/jpeg;base64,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";
 let nama=localStorage.getItem('nama')||'',uid=localStorage.getItem('uid')||Math.random().toString(36).slice(2);
 localStorage.setItem('uid',uid);$('nama').value=nama;
 let ruangId='',data=null;
@@ -93,7 +111,7 @@ db.collection('dengar_ruang').doc(id).onSnapshot(doc=>{
 if(!doc.exists){alert('Ruang sudah diakhiri');location.reload();return}
 data=doc.data();$('judulRuang').textContent=data.nama;
 $('infoRuang').textContent='Kode: '+data.kode+' • Host: @'+data.host;
-$('judulLagu').textContent=lagu[data.lagu][0];
+$('judulLagu').textContent=lagu[data.lagu][0];tandaiList();
 $('pengatur').textContent=data.hostId==uid?'Kamu yang mengatur musik':'Host yang mengatur musik';
 $('editNama').value=data.nama;$('mPublik').checked=data.publik;$('mSemua').checked=data.semuaAtur;$('mMinta').checked=data.bolehMinta;
 const a=$('audio'),src='musik/'+encodeURIComponent(lagu[data.lagu][1]);
@@ -113,9 +131,18 @@ $('audio').onplay=()=>{if(bolehAtur()&&data&&!data.main)ubah({main:true,posisi:$
 $('audio').onpause=()=>{if(bolehAtur()&&data&&data.main)ubah({main:false,posisi:$('audio').currentTime})};
 $('audio').onended=()=>berikutnya();
 function berikutnya(){if(data)ubah({lagu:(data.lagu+1)%lagu.length,main:true,posisi:0})}
-function tambahLagu(){$('listLagu').innerHTML='';lagu.forEach((l,i)=>{const b=document.createElement('button');
-b.className='gelap';b.textContent=l[0];b.style.margin='5px';
+function tambahLagu(){bukaList(true);$('tombolList').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function bukaList(paksa){const buka=$('listLagu').classList.toggle('buka',paksa);
+$('tombolList').setAttribute('aria-expanded',buka)}
+function buatList(){$('listLagu').innerHTML='';lagu.forEach((l,i)=>{const b=document.createElement('button');
+b.type='button';b.className='lagu';
+b.innerHTML='<img alt="" width="52" height="52"><span class="teks"><b></b><small>Dj HarrisNugraha</small></span><span class="ikon">▶</span>';
+b.querySelector('img').src=LOGO_LAGU;b.querySelector('b').textContent=l[0];
 b.onclick=()=>ubah({lagu:i,main:true,posisi:0});$('listLagu').appendChild(b)})}
+function tandaiList(){[...$('listLagu').children].forEach((b,i)=>{const aktif=!!data&&i===data.lagu;
+b.classList.toggle('aktif',aktif);
+b.querySelector('.ikon').innerHTML=aktif&&data.main?'<span class="gerak" aria-label="Sedang diputar"><i></i><i></i><i></i></span>':'▶'})}
+buatList();
 async function mintaLagu(){if(!data.bolehMinta)return alert('Permintaan lagu dimatikan host');
 const p=prompt('Minta lagu apa?');if(p)await db.collection('dengar_ruang').doc(ruangId)
 .update({permintaan:firebase.firestore.FieldValue.arrayUnion(nama+': '+p)})}
