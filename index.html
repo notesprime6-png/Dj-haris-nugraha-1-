@@ -337,7 +337,31 @@ tampil();
 .tk-mini,.tk-pop{position:fixed;left:0;right:0;bottom:0}
 .tk-mini{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#151515;padding:12px 16px}
 .tk-pop{top:0;background:#000c;display:grid;place-content:center;padding:24px}
+/* Papan skor + perapihan jarak */
+.tk{display:flex;flex-direction:column}.tk>*{flex:none}
+#tk-info{display:flex;flex-direction:column;gap:8px}#tk-info br{display:none}
+.tk-atas h3{line-height:1.6}.tk>.tk-atas{margin-bottom:12px}
+#tebak.papan{background:linear-gradient(#0c2a1d,#000 320px) #000;padding-bottom:170px}
+.ps-judul{position:relative;text-align:center;padding:8px 0}.ps-judul button{position:absolute;left:0;top:0;width:40px;height:40px;padding:0;border-radius:50%}
+.ps-tab{display:flex;background:#151515;border-radius:99px;padding:4px}.ps-tab button{flex:1;border:0;background:none;padding:9px 2px;font-size:12px}.ps-tab .pilih{background:#3a3a3a}
+#ps-isi{display:flex;flex-direction:column;gap:8px}
+.ps-putar{width:34px;height:34px;margin:60px auto;border-radius:50%;border:4px solid #333;border-top-color:var(--k);animation:tkputar .8s linear infinite}
+.ps-info{padding:12px;color:#aaa}
+.ps-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-bottom:8px}
+.ps-p{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}.ps-p>span{font-size:28px;min-height:1px}
+.ps-p em,.ps-kamu em{font-style:normal;min-width:28px;height:28px;border-radius:50%;background:#333;display:grid;place-content:center;font-size:12px}
+.ps-nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ps-kotak{width:100%;background:#171f1b;border-radius:14px 14px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:120px}
+.p1 .ps-kotak{height:160px}.p3 .ps-kotak{height:100px}
+.ps-kotak i{font-style:normal;font-weight:800;width:28px;height:32px;display:grid;place-content:center;clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%)}
+.ps-kotak strong{font-size:20px}.ps-kotak small{color:var(--k)}
+.ps-baris{display:flex;align-items:center;gap:12px;background:#151515;border-radius:12px;padding:10px 12px;text-align:left;content-visibility:auto;contain-intrinsic-size:auto 54px}
+.ps-baris>span{width:26px;color:#888;font-size:12px}.ps-baris>div,.ps-kamu>div{flex:1;min-width:0;text-align:left}
+.ps-baris p{display:flex;gap:4px;white-space:nowrap}.ps-baris i{display:block;height:3px;border-radius:2px;background:#aaa;margin-top:6px}
+.ps-kamu{position:fixed;left:0;right:0;max-width:480px;margin:auto;display:flex;align-items:center;gap:12px;background:#1d3328;border-radius:16px 16px 0 0;padding:10px 16px}
+.ps-kamu small{display:block;color:#aaa}.ps-kamu strong{font-size:22px}
 </style>
+
 <div id="tebak" hidden role="dialog" aria-label="Tebak Lagu">
   <div id="tk-isi" class="tk"></div>
   <div class="tk-mini" id="tk-mini"><span id="tk-judul"></span><button id="tk-play" aria-label="Putar atau jeda">▶</button></div>
@@ -371,18 +395,18 @@ const klik = (id, fn) => $(id).onclick = fn;
 function diam(){ clearInterval(detak); clearInterval(hitung); clearTimeout(stopKlip); ga.pause(); }
 
 function menu(){
-  diam(); G = null; $('tk-pop').hidden = true; $('tk-mini').hidden = false;
+  diam(); G = null; $('tk-pop').hidden = true; $('tk-mini').hidden = false; $('tebak').classList.remove('papan');
   const tombol = (m, t) => simpan[m] ? `Lanjutkan dari ronde ${simpan[m].n + 1}` : t;
   isi.innerHTML = atas('Tebak Lagu', 'tk-back') + `
   <div class="tk-box"><h3>TANTANGAN HARIAN</h3><p>Tantangan hari ini sudah siap</p><small>Sesi ${Math.min(baca(kunciSesi()) + 1, 3)} dari 3</small><button class="tk-besar" id="tk-h">${tombol('harian', '▶ Main')}</button><button id="tk-papan">Papan skor &gt;</button><p id="tk-skor" hidden>Skor harian terbaikmu di HP ini: ${baca('tebak:rekor:harian')}</p></div>
   <div class="tk-box"><h3>KOLEKSIKU</h3><p>10 lagu dari koleksi kamu.</p><p>Rekor kamu: <b>${baca('tebak:rekor:koleksi')}</b></p><button class="tk-besar" id="tk-k">${tombol('koleksi', '▶ Main Koleksiku')}</button></div>
   <button class="tk-box" id="tk-bareng"><h3>Main bareng</h3><span>Tebak lagu bareng teman di room Dengar Bersama.</span></button>`;
   klik('tk-back', tutup); klik('tk-h', () => siap('harian')); klik('tk-k', () => siap('koleksi'));
-  klik('tk-papan', () => $('tk-skor').hidden = !$('tk-skor').hidden);
+  klik('tk-papan', bukaPapan);
   klik('tk-bareng', () => location.href = 'dengar.html');
 }
 function siap(mode){
-  audio.pause(); $('tk-mini').hidden = true;
+  audio.pause(); $('tk-mini').hidden = true; $('tebak').classList.remove('papan'); $('tebak').scrollTop = 0;
   isi.innerHTML = atas(NAMA[mode], 'tk-back') + `<button class="tk-besar" id="tk-mulai">▶ Mulai</button>`;
   klik('tk-back', menu);
   klik('tk-mulai', () => {
@@ -402,6 +426,7 @@ const segmen = () => `<div class="tk-seg">${[...Array(10)].map((_, n) => `<i cla
 const kepala = () => segmen() + `<div class="tk-atas"><b>${G.poin} poin</b><span>Ronde ${G.n + 1} dari 10</span><b>${G.streak > 1 ? 'x' + Math.min(G.streak, 3) : ''}</b></div>`;
 
 function ronde(){
+  $('tebak').scrollTop = 0;
   const lagu = G.lagu[G.n];
   const ops = acakUrut([lagu, ...acakUrut(LAGU_TEBAK.filter(l => l.judul !== lagu.judul)).slice(0, 3)]);
   R = {lagu, ops, dur:1, maks:1, batas:Date.now() + 15000, awal:null, selesai:false};
@@ -473,7 +498,7 @@ function hasil(){
   isi.innerHTML = atas('Hasil', 'tk-back') + `<div class="tk-angka" style="font-size:4rem">${g.poin}</div><p>poin</p><p>${n} dari 10 benar</p>
   <div class="tk-grafik">${g.hasil.map(h => `<i class="${h ? 'b' : 's'}" style="height:${h ? 100 : 30}%"></i>`).join('')}</div>
   ${baru ? '<b style="background:var(--k);color:#000;border-radius:99px;padding:8px">Rekor baru!</b>' : ''}
-  <button id="tk-bagi">Bagikan</button><button id="tk-tantang">Tantang teman</button><button class="tk-besar" id="tk-lagi">Main lagi</button><small id="tk-pesan" aria-live="polite"></small>`;
+  <button id="tk-bagi">Bagikan</button><button id="tk-tantang">Tantang teman</button><button class="tk-besar" id="tk-lagi">Main lagi</button><button id="tk-lihat">Lihat Papan Skor</button><small id="tk-pesan" aria-live="polite"></small>`;
   const bagi = teks => {
     const url = location.href.split('#')[0] + '#tebak';
     if (navigator.share) navigator.share({text:teks, url}).catch(() => {});
@@ -481,7 +506,110 @@ function hasil(){
   };
   klik('tk-bagi', () => bagi(`Aku dapat ${g.poin} poin (${n}/10) di Tebak Lagu.`));
   klik('tk-tantang', () => bagi(`Bisa kalahin ${g.poin} poin aku di Tebak Lagu?`));
-  klik('tk-lagi', () => siap(g.mode)); klik('tk-back', menu);
+  klik('tk-lagi', () => siap(g.mode)); klik('tk-back', menu); klik('tk-lihat', bukaPapan);
+  skorMasuk(g.poin);
+}
+/* ---------- PAPAN SKOR ---------- */
+const TAB = {hari:'Hari ini', minggu:'Minggu ini', semua:'Sepanjang masa'};
+const KOLOM = {hari:'poinHariIni', minggu:'poinMingguIni', semua:'poinSepanjangMasa'};
+let tabKini = 'hari', giliran = 0, janjiDb;
+const ambil = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const tgl = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const geser = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+const hariIni = () => tgl(new Date()), senin = () => tgl(geser(-((new Date().getDay() + 6) % 7)));
+const uid = ambil('uid') || Math.random().toString(36).slice(2); tulis('uid', uid);
+const aman = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const ribuan = n => (+n || 0).toLocaleString('id-ID');
+const skorLokal = () => { try { return JSON.parse(ambil('tebak:papan')) || {}; } catch { return {}; } };
+function tambah(r, poin){
+  const h = hariIni(), m = senin();
+  return {nama:ambil('nama').slice(0, 24),
+    poinHariIni:(r.tanggal === h ? +r.poinHariIni || 0 : 0) + poin, tanggal:h,
+    poinMingguIni:(r.minggu === m ? +r.poinMingguIni || 0 : 0) + poin, minggu:m,
+    poinSepanjangMasa:(+r.poinSepanjangMasa || 0) + poin,
+    streak:r.terakhirMain === h ? +r.streak || 1 : r.terakhirMain === tgl(geser(-1)) ? (+r.streak || 0) + 1 : 1,
+    terakhirMain:h};
+}
+const batasWaktu = p => Promise.race([p, new Promise((_, x) => setTimeout(() => x(new Error('lama')), 8000))]);
+const muat = src => new Promise((ok, x) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => { e.remove(); x(); }; document.head.append(e); });
+function db(){   // database yang sama dengan Dengar Bersama, dimuat hanya saat perlu
+  return janjiDb ||= batasWaktu((async () => {
+    const u = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-';
+    await muat(u + 'app-compat.js'); await muat(u + 'firestore-compat.js');
+    if (!firebase.apps.length) firebase.initializeApp({apiKey:"AIzaSyDJ6kO-iu_JbOxiZmDr4hrvEqUFFF5xsGM",authDomain:"dj-haris-nugraha.firebaseapp.com",projectId:"dj-haris-nugraha",storageBucket:"dj-haris-nugraha.firebasestorage.app",messagingSenderId:"1019477403324",appId:"1:1019477403324:web:037c4c4e50e0b3125b92b9"});
+    return firebase.firestore();
+  })()).catch(e => { janjiDb = null; throw e; });
+}
+let kirim = Promise.resolve();
+function catat(poin){
+  const baru = tambah(skorLokal(), poin);
+  tulis('tebak:papan', JSON.stringify(baru));
+  kirim = kirim.then(async () => {
+    const d = await db(), ref = d.collection('papanSkor').doc(uid);
+    await batasWaktu(d.runTransaction(async t => {
+      const s = await t.get(ref);
+      t.set(ref, s.exists ? tambah(s.data(), poin) : {...baru, nama:ambil('nama').slice(0, 24)});
+    }));
+  }).catch(() => {});
+}
+function skorMasuk(poin){
+  if (ambil('nama').trim()) return catat(poin);
+  const p = document.createElement('div');
+  p.className = 'tk-pop';
+  p.innerHTML = '<div class="tk-box"><p>Isi namamu untuk Papan skor</p><input id="ps-nama" maxlength="24" placeholder="Nama kamu"><button class="tk-besar" id="ps-ok">Simpan</button></div>';
+  isi.append(p);
+  klik('ps-ok', () => {
+    const n = $('ps-nama').value.trim();
+    if (!n) return $('ps-nama').focus();
+    tulis('nama', n); p.remove(); catat(poin);
+  });
+}
+function bukaPapan(){
+  diam(); G = null; $('tk-mini').hidden = false; $('tebak').classList.add('papan'); $('tebak').scrollTop = 0;
+  isi.innerHTML = `<div class="ps-judul"><button id="tk-back" aria-label="Kembali">&lt;</button><h3>Papan skor</h3></div>
+  <div class="ps-tab">${Object.entries(TAB).map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('')}</div>
+  <div id="ps-isi"></div><div class="ps-kamu" id="ps-kamu" style="bottom:${$('tk-mini').offsetHeight}px"></div>`;
+  klik('tk-back', menu);
+  isi.querySelectorAll('[data-t]').forEach(b => b.onclick = () => isiPapan(b.dataset.t));
+  isiPapan(tabKini);
+}
+async function isiPapan(tab){
+  tabKini = tab;
+  const no = ++giliran, kotak = $('ps-isi'), kamu = $('ps-kamu'), kol = KOLOM[tab];
+  isi.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('pilih', b.dataset.t === tab));
+  kotak.innerHTML = '<div class="ps-putar" role="status" aria-label="Memuat"></div>'; kamu.hidden = true;
+  const berlaku = r => (tab === 'hari' ? r.tanggal === hariIni() : tab === 'minggu' ? r.minggu === senin() : true) && +r[kol] > 0;
+  let data, saya, online = true;
+  try {
+    await kirim;
+    const c = (await db()).collection('papanSkor');
+    const q = tab === 'hari' ? c.where('tanggal', '==', hariIni()) : tab === 'minggu' ? c.where('minggu', '==', senin()) : c.orderBy(kol, 'desc').limit(100);
+    const [s, aku] = await batasWaktu(Promise.all([q.get(), c.doc(uid).get()]));
+    data = s.docs.map(x => ({id:x.id, ...x.data()})); saya = aku.data();
+  } catch {
+    online = false; saya = skorLokal(); data = [{id:uid, ...saya}];
+  }
+  if (no !== giliran || !kotak.isConnected) return;
+  data = data.filter(berlaku).sort((a, b) => b[kol] - a[kol]);
+  const podium = (n, warna) => { const r = data[n - 1]; return `<div class="ps-p p${n}"><span>${n === 1 ? '👑' : ''}</span><em>${n}</em><b class="ps-nm">${r ? aman(r.nama || 'Pemain') : '-'}</b><div class="ps-kotak">${r ? `<i style="background:${warna}">${n}</i><strong>${ribuan(r[kol])}</strong><small>poin</small>` : '<strong>-</strong>'}</div></div>`; };
+  const dasar = +data[3]?.[kol] || 1;
+  const api = r => r.terakhirMain === hariIni() || r.terakhirMain === tgl(geser(-1)) ? ` 🔥${+r.streak || 1}` : '';
+  kotak.innerHTML = (online ? '' : '<small class="ps-info">Tidak tersambung ke database. Hanya skor di HP ini.</small>') + (!data.length
+    ? '<p class="ps-info">Belum ada skor. Main dulu yuk!</p><button class="tk-besar" id="ps-main">▶ Main</button>'
+    : `<div class="ps-podium">${podium(2, '#2563eb')}${podium(1, '#dc2626')}${podium(3, '#16a34a')}</div>` +
+      data.slice(3, 100).map((r, n) => `<div class="ps-baris"><span>${n + 4}</span><div><p><b class="ps-nm">${aman(r.nama || 'Pemain')}</b>${api(r)}</p><i style="width:${Math.min(100, r[kol] / dasar * 100)}%"></i></div><strong>${ribuan(r[kol])}</strong></div>`).join(''));
+  if ($('ps-main')) klik('ps-main', () => siap('harian'));
+  let urut = data.findIndex(r => r.id === uid) + 1;
+  const ada = urut || (saya && berlaku(saya));
+  const poin = ada ? +(urut ? data[urut - 1] : saya)[kol] : 0;
+  urut ||= '100+';
+  kamu.hidden = false;
+  kamu.innerHTML = ada ? `<em>${urut}</em><div><b>Kamu</b><small>${TAB[tab]}</small></div><strong>${ribuan(poin)}</strong><button id="ps-bagi" aria-label="Bagikan">⤴</button>` : '<div>Kamu belum ada di papan ini.</div>';
+  if (ada) klik('ps-bagi', () => {
+    const t = `Aku peringkat ${urut} di Tebak Lagu (${TAB[tab]}) dengan ${ribuan(poin)} poin. ${location.href.split('#')[0]}#tebak`;
+    const salin = () => navigator.clipboard?.writeText(t).then(() => $('ps-bagi').textContent = '✓').catch(() => {});
+    navigator.share ? navigator.share({text:t}).catch(() => {}) : salin();
+  });
 }
 function buka(){
   document.querySelectorAll('video').forEach(v => v.pause());
