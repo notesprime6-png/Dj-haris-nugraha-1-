@@ -94,6 +94,17 @@ ul{list-style:none;padding:0;max-height:260px;overflow:auto}
 li button{width:100%;border:0;border-radius:10px;text-align:left;padding:12px;font-size:14px}
 li button.on{background:var(--k);color:#000}
 #kini{text-align:center;font-weight:700;color:var(--k)}
+/* ringan saat scroll */
+.grid{-webkit-overflow-scrolling:touch}
+.kartu{content-visibility:auto;contain-intrinsic-size:auto 100vh}
+/* mode fullscreen: seluruh feed, tetap bisa di-scroll */
+html.mode-penuh,.mode-penuh body{overflow:hidden;scroll-snap-type:none}
+.mode-penuh .galeri{position:fixed;inset:0;z-index:10000;height:100vh;height:100dvh;padding:0;gap:0;background:#000}
+.mode-penuh #cariVideo,.mode-penuh body>a{display:none}
+.mode-penuh .grid{margin:0;scroll-snap-type:y mandatory;overscroll-behavior:contain}
+.mode-penuh .kartu{height:100vh;height:100dvh;max-width:none;scroll-snap-align:start}
+.mode-penuh .kartu[hidden]{display:none}
+.mode-penuh .kartu video{object-fit:cover}
 </style>
 </head>
 <body>
@@ -160,11 +171,10 @@ function berhenti(v){
   if (v.currentTime) v.currentTime = 0;
 }
 const pantau = new IntersectionObserver(daftar => daftar.forEach(e => {
-  const v = e.target, penuh = e.intersectionRatio >= 0.95;   // 0.95: toleransi pembulatan piksel
-  if (document.fullscreenElement?.contains(v)) return;
+  const v = e.target, penuh = e.intersectionRatio > 0.6;   // main kalau terlihat lebih dari 60%
   if (penuh && !v.dataset.aktif) { v.dataset.aktif = '1'; jalan(v); }
   else if (!penuh) { delete v.dataset.aktif; berhenti(v); }
-}), { threshold: [0, 0.95] });
+}), { threshold: [0, 0.6, 0.61] });
 
 VIDEOS.forEach(d => {
   const k = document.createElement('article');
@@ -193,14 +203,38 @@ VIDEOS.forEach(d => {
   };
   q('.m').onclick = () => { bisu = !bisu; aturSuara(); if (!bisu && !v.paused) stopLain(v); };
   q('.f').onclick = () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (k.requestFullscreen) k.requestFullscreen();
-    else v.webkitEnterFullscreen();   // iPhone
+    const nyala = !document.documentElement.classList.contains('mode-penuh');
+    setPenuh(nyala, k);
+    if (nyala) {
+      // kalau ditolak / tidak didukung (mis. iPhone), mode penuh CSS tetap jalan
+      try { document.documentElement.requestFullscreen?.()?.catch(() => {}); } catch {}
+    } else if (document.fullscreenElement) document.exitFullscreen();
   };
   $('grid').append(k);
   pantau.observe(v);
 });
 aturSuara();
+
+let kartuPenuh = null;
+function sejajarkan(k){
+  if (!k) return;
+  const g = $('grid');
+  g.scrollTop += k.getBoundingClientRect().top - g.getBoundingClientRect().top;
+}
+function setPenuh(on, k){
+  const akar = document.documentElement;
+  if (akar.classList.contains('mode-penuh') === on) return;
+  const kini = k || document.querySelector('.kartu video[data-aktif]')?.closest('.kartu') || kartuPenuh;
+  akar.classList.toggle('mode-penuh', on);
+  if (!on) $('galeri').scrollIntoView();
+  sejajarkan(kini);
+  kartuPenuh = kini;
+}
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  setPenuh(on);
+  if (on) requestAnimationFrame(() => sejajarkan(kartuPenuh));
+});
 
 $('cariVideo').oninput = e => {
   const kata = e.target.value.trim().toLowerCase();
@@ -214,7 +248,7 @@ $('cariVideo').oninput = e => {
 };
 // geser di galeri: pastikan galeri pas satu layar
 $('grid').addEventListener('scroll', () => {
-  if (!document.fullscreenElement && Math.abs($('galeri').getBoundingClientRect().top) > 2)
+  if (!document.documentElement.classList.contains('mode-penuh') && Math.abs($('galeri').getBoundingClientRect().top) > 2)
     $('galeri').scrollIntoView({ behavior: 'smooth' });
 }, { passive: true });
 
