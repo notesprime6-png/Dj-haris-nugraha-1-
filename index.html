@@ -360,6 +360,9 @@ tampil();
 .ps-baris p{display:flex;gap:4px;white-space:nowrap}.ps-baris i{display:block;height:3px;border-radius:2px;background:#aaa;margin-top:6px}
 .ps-kamu{position:fixed;left:0;right:0;max-width:480px;margin:auto;display:flex;align-items:center;gap:12px;background:#1d3328;border-radius:16px 16px 0 0;padding:10px 16px}
 .ps-kamu small{display:block;color:#aaa}.ps-kamu strong{font-size:22px}
+/* player tidak ditampilkan di Tebak Lagu & Papan skor */
+#tebak .tk-mini{display:none}
+#tebak.papan{padding-bottom:100px}
 </style>
 
 <div id="tebak" hidden role="dialog" aria-label="Tebak Lagu">
@@ -612,6 +615,7 @@ async function isiPapan(tab){
   });
 }
 function buka(){
+  audio.pause();   // lagu beranda dijeda karena player-nya disembunyikan
   document.querySelectorAll('video').forEach(v => v.pause());
   $('tebak').hidden = false; document.body.style.overflow = 'hidden'; menu();
 }
