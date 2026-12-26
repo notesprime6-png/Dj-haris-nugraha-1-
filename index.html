@@ -403,10 +403,10 @@ function menu(){
   isi.innerHTML = atas('Tebak Lagu', 'tk-back') + `
   <div class="tk-box"><h3>TANTANGAN HARIAN</h3><p>Tantangan hari ini sudah siap</p><small>Sesi ${Math.min(baca(kunciSesi()) + 1, 3)} dari 3</small><button class="tk-besar" id="tk-h">${tombol('harian', '▶ Main')}</button><button id="tk-papan">Papan skor &gt;</button><p id="tk-skor" hidden>Skor harian terbaikmu di HP ini: ${baca('tebak:rekor:harian')}</p></div>
   <div class="tk-box"><h3>KOLEKSIKU</h3><p>10 lagu dari koleksi kamu.</p><p>Rekor kamu: <b>${baca('tebak:rekor:koleksi')}</b></p><button class="tk-besar" id="tk-k">${tombol('koleksi', '▶ Main Koleksiku')}</button></div>
-  <button class="tk-box" id="tk-bareng"><h3>Main bareng</h3><span>Tebak lagu bareng teman di room Dengar Bersama.</span></button>`;
+  <button class="tk-box" id="tk-bareng"><h3>Main bareng</h3><span>Tebak lagu bareng teman, giliran menjawab.</span></button>`;
   klik('tk-back', tutup); klik('tk-h', () => siap('harian')); klik('tk-k', () => siap('koleksi'));
   klik('tk-papan', bukaPapan);
-  klik('tk-bareng', () => location.href = 'dengar.html');
+  klik('tk-bareng', () => location.href = 'mabar.html');
 }
 function siap(mode){
   audio.pause(); $('tk-mini').hidden = true; $('tebak').classList.remove('papan'); $('tebak').scrollTop = 0;
