@@ -25,6 +25,8 @@ button:disabled{opacity:.4}
 .b small{display:block;font-weight:700;color:var(--k);font-size:11px}
 .b.aku{align-self:flex-end;background:var(--k);color:#000}
 .b.aku small{color:#000}
+.undang{border:1px solid var(--k);min-width:220px}.undang a{display:block;text-align:center;margin-top:8px;background:var(--k);color:#000}
+.undang em{font-style:normal;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:#7c3aed;color:#fff}.undang em.dengar{background:#16a34a}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -94,7 +96,16 @@ $('masuk').onsubmit = e => {
       d.className = 'b' + (m.uid === uid ? ' aku' : '');
       const jam = m.waktu ? m.waktu.toDate().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'}) : '';
       n.textContent = m.nama + ' · ' + jam;
-      d.append(n, String(m.teks));   // teks biasa, bukan HTML
+      const u = m.undangan;
+      if (u && u.rid) {   // kartu undangan room
+        const mabar = u.jenis === 'mabar', el = (tag, t) => { const x = document.createElement(tag); x.textContent = t; return x; };
+        const tanda = el('em', mabar ? 'Main bareng' : 'Dengar Bersama'); tanda.className = mabar ? '' : 'dengar';
+        const g = el('a', 'Gabung'); g.href = (mabar ? 'mabar.html' : 'dengar.html') + '?gabung=' + encodeURIComponent(u.rid);
+        d.className = 'b undang';
+        d.append(n, tanda, el('div', u.nama), el('div', 'Host: ' + u.host), el('div', u.jumlah + ' orang di room'));
+        if (!mabar && u.lagu) d.append(el('div', '♪ ' + u.lagu));
+        d.append(g);
+      } else d.append(n, String(m.teks));   // teks biasa, bukan HTML
       box.append(d);
     });
     if (bawah) box.scrollTop = box.scrollHeight;
