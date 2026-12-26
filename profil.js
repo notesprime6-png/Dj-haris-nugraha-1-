@@ -1,0 +1,173 @@
+/* Profil bersama: data di localStorage, avatar, navigasi bawah */
+(() => {
+const simpanan = () => { try { return JSON.parse(localStorage.getItem('profil')); } catch { return null; } };
+const baca = () => { try { if (localStorage.getItem('keluar')) return null; const p = JSON.parse(localStorage.getItem('profil')); return p && p.nama && p.umur >= 10 ? p : null; } catch { return null; } };
+const halaman = location.pathname.split('/').pop() || 'index.html';
+const p = baca();
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const avatar = (nama, foto, ukuran = 36) => {
+  const gaya = `width:${ukuran}px;height:${ukuran}px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;`;
+  return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto || '')
+    ? `<img src="${foto}" alt="" style="${gaya}object-fit:cover">`
+    : `<span style="${gaya}background:#FFE600;color:#000;font-weight:800;font-size:${ukuran * .45}px">${esc([...String(nama || '?').trim()][0]?.toUpperCase() || '?')}</span>`;
+};
+const potong = (img, sisi) => {
+  const c = document.createElement('canvas'), m = Math.min(img.width, img.height);
+  c.width = c.height = sisi;
+  c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, sisi, sisi);
+  return c.toDataURL('image/jpeg', .75);
+};
+const ambil = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+if (!ambil('uid')) set('uid', Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+/* ---- Firestore: koleksi "profil", id dokumen = uid ---- */
+const tunggu = j => Promise.race([j, new Promise((_, x) => setTimeout(() => x(new Error('lama')), 8000))]);
+const skrip = src => new Promise((ok, x) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => { e.remove(); x(new Error('offline')); }; document.head.append(e); });
+let janji, antre = Promise.resolve();
+const muat = () => janji ||= (async () => {
+  if (window.firebase?.firestore) return;
+  const u = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-';
+  await skrip(u + 'app-compat.js'); await skrip(u + 'firestore-compat.js');
+})().catch(e => { janji = null; throw e; });
+const dok = async uid => {   // app bernama "profil", tidak mengganggu app milik halaman
+  await tunggu(muat());
+  const app = firebase.apps.find(a => a.name === 'profil') || firebase.initializeApp({apiKey:"AIzaSyDJ6kO-iu_JbOxiZmDr4hrvEqUFFF5xsGM",authDomain:"dj-haris-nugraha.firebaseapp.com",projectId:"dj-haris-nugraha",appId:"1:1019477403324:web:037c4c4e50e0b3125b92b9"}, 'profil');
+  return app.firestore().collection('profil').doc(uid);
+};
+const bannerKecil = blob => new Promise((ok, x) => {
+  const img = new Image(), u = URL.createObjectURL(blob);
+  img.onload = () => { let lebar = Math.min(900, img.width), hasil;
+    do { const c = document.createElement('canvas'); c.width = lebar; c.height = Math.max(1, Math.round(img.height * lebar / img.width));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); hasil = c.toDataURL('image/jpeg', .7); lebar = Math.round(lebar * .75);
+    } while (hasil.length > 400000);
+    URL.revokeObjectURL(u); ok(hasil); };
+  img.onerror = x; img.src = u;
+});
+const tandai = () => set('profil_ubah', Date.now());
+function kirim(){   // kirim kalau ada perubahan yang belum sampai; gagal = dicoba lagi di halaman berikutnya
+  const jalan = antre.then(async () => {
+    const p = baca(), versi = ambil('profil_ubah') || '1';
+    if (!p || ambil('profil_terkirim') === versi) return;
+    const isi = {nama:p.nama, bio:p.bio || '', foto:p.foto || '', gabung:p.gabung};
+    const b = await window.Profil.banner();
+    if (b && b.type !== 'video/mp4') isi.banner = await bannerKecil(b);   // MP4: tidak diupload, banner lama ikut terhapus
+    const ref = await dok(ambil('uid'));
+    await tunggu(ref.firestore.runTransaction(async t => {
+      const s = await t.get(ref);
+      t.set(ref, {...isi, gabung:(s.exists && s.data().gabung) || isi.gabung});   // tanggal bergabung hanya sekali
+    }));
+    set('profil_terkirim', versi);
+  });
+  antre = jalan.catch(e => console.warn('profil belum tersimpan online', e.code || e.message));
+  return jalan;
+}
+const bolehKirim = () => { if (document.readyState === 'complete') kirim().catch(() => {}); };
+addEventListener('load', bolehKirim);
+window.Profil = {
+  muat, kirim, dok,
+  get: baca, avatar, simpanan,
+  banner(isi){      // tanpa argumen: baca; null: hapus; file: simpan (IndexedDB, muat video)
+    return new Promise((ok, gagal) => {
+      const o = indexedDB.open('profil', 1);
+      o.onupgradeneeded = () => o.result.createObjectStore('b');
+      o.onerror = gagal;
+      o.onsuccess = () => { const t = o.result.transaction('b', 'readwrite'), s = t.objectStore('b');
+        const r = isi === undefined ? s.get('banner') : isi === null ? s.delete('banner') : s.put(isi, 'banner');
+        t.oncomplete = () => { o.result.close(); if (isi) { tandai(); bolehKirim(); } ok(r.result); }; t.onabort = gagal; };
+    });
+  },
+  async hapus(){
+    await antre;
+    try { await tunggu((await dok(ambil('uid'))).delete()); }
+    catch (e) { if (e.code !== 'permission-denied') throw e; }
+    await this.banner(null).catch(() => {}); ['profil', 'nama', 'keluar', 'profil_ubah', 'profil_terkirim'].forEach(k => localStorage.removeItem(k)); location.replace('login.html'); },
+  simpan(x){ x.gabung = x.gabung || simpanan()?.gabung || Date.now(); localStorage.setItem('profil', JSON.stringify(x)); localStorage.setItem('nama', x.nama); localStorage.removeItem('keluar'); tandai(); bolehKirim(); },
+  keluar(){ localStorage.setItem('keluar', '1'); location.replace('login.html'); },   // data tetap disimpan
+  cek(nama, umur){
+    if (!nama.trim()) return 'Isi nama dulu ya.';
+    if (!(+umur >= 0 && String(umur).trim())) return 'Isi umur dulu ya.';
+    return +umur < 10 ? 'Maaf, umur kamu belum cukup. Minimal 10 tahun ya.' : '';
+  },
+  foto: file => new Promise((ok, gagal) => {      // hasil: {foto: 320px, mini: 96px}
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { ok({foto:potong(img, 320), mini:potong(img, 96)}); URL.revokeObjectURL(url); };
+    img.onerror = gagal; img.src = url;
+  })
+};
+if (p && !p.gabung) window.Profil.simpan(p);
+/* ---- pop up profil: elemen ber-atribut data-orang="nama" (dan data-uid) ---- */
+let urlBanner;
+async function popup(el){
+  const saya = baca(), img = el.matches('img') ? el : el.querySelector('img');
+  let uidKu = ''; try { uidKu = localStorage.getItem('uid'); } catch {}
+  const aku = saya && (el.dataset.uid ? el.dataset.uid === uidKu : el.dataset.orang === saya.nama && (!img || img.getAttribute('src') === saya.mini));
+  const o = aku ? saya : {nama:el.dataset.orang, mini:img?.getAttribute('src')};
+  const latar = document.createElement('div');
+  latar.id = 'pp-latar';
+  latar.innerHTML = `<style>
+  #pp-latar{position:fixed;inset:0;z-index:20000;background:#000a;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center}
+  #pp{position:relative;overflow:hidden;width:100%;max-width:480px;min-height:310px;max-height:85%;border-radius:28px 28px 0 0;background:#1a1d21;color:#fff;text-align:center;touch-action:none;transition:transform .25s;animation:pp-naik .25s}
+  @keyframes pp-naik{from{transform:translateY(100%)}}
+  #pp-banner{position:absolute;inset:0}#pp-banner>*{width:100%;height:100%;object-fit:cover}#pp-banner+i{position:absolute;inset:0;background:linear-gradient(#0003,#1a1d21d9 75%)}
+  #pp-isi{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 20px calc(30px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+  #pp-isi u{width:40px;height:4px;border-radius:2px;background:#fff8;margin-bottom:14px}#pp-isi h2{font-size:24px;margin:8px 0 0;max-width:100%}
+  #pp-isi p{margin:0;max-width:100%;white-space:pre-line;color:#c3c8cf;font-size:14px;text-align:center}#pp-isi small{color:#9aa0a8}
+  </style><div id="pp" role="dialog" aria-label="Profil"><div id="pp-banner"></div><i></i><div id="pp-isi"><u></u>${avatar(o.nama, aku ? o.foto : o.mini, 110)}<h2>${esc(o.nama)}</h2><p>${esc(o.bio || '')}</p>
+  ${o.gabung ? `<small>Bergabung ${new Date(o.gabung).toLocaleDateString('id-ID', {month:'long', year:'numeric'})}</small>` : ''}</div></div>`;
+  document.getElementById('pp-latar')?.remove();
+  document.body.append(latar);
+  const kartu = latar.querySelector('#pp');
+  const tutup = () => { latar.remove(); URL.revokeObjectURL(urlBanner); };
+  latar.onclick = e => { if (e.target === latar) tutup(); };
+  let awal = null, turun = 0;
+  kartu.onpointerdown = e => { awal = e.clientY; turun = 0; kartu.setPointerCapture(e.pointerId); kartu.style.transition = 'none'; };
+  kartu.onpointermove = e => { if (awal === null) return; turun = Math.max(0, e.clientY - awal); kartu.style.transform = `translateY(${turun}px)`; };
+  kartu.onpointerup = kartu.onpointercancel = () => { awal = null; kartu.style.transition = ''; if (turun > 80) tutup(); else kartu.style.transform = ''; };
+  if (!aku) {
+    if (!el.dataset.uid) return;   // data lama tanpa id: cukup nama dan foto
+    const s = await tunggu(dok(el.dataset.uid).then(r => r.get())).catch(() => null);
+    if (!s?.exists || !latar.isConnected) return;
+    const d = s.data(), isi = latar.querySelector('#pp-isi'), gambarSah = t => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(t || '');
+    isi.querySelector('u').nextElementSibling.outerHTML = avatar(d.nama, d.foto, 110);
+    isi.querySelector('h2').textContent = d.nama; isi.querySelector('p').textContent = d.bio || '';
+    if (d.gabung) isi.insertAdjacentHTML('beforeend', `<small>Bergabung ${new Date(+d.gabung).toLocaleDateString('id-ID', {month:'long', year:'numeric'})}</small>`);
+    if (gambarSah(d.banner)) { const m = document.createElement('img'); m.alt = ''; m.src = d.banner; latar.querySelector('#pp-banner').append(m); }
+    return;
+  }
+  const f = await window.Profil.banner().catch(() => null);
+  if (!f || !latar.isConnected) return;
+  const video = f.type === 'video/mp4', m = document.createElement(video ? 'video' : 'img');
+  if (video) Object.assign(m, {muted:true, loop:true, autoplay:true, playsInline:true});
+  m.src = urlBanner = URL.createObjectURL(f);
+  latar.querySelector('#pp-banner').append(m);
+  if (video) m.play().catch(() => {});
+}
+addEventListener('click', e => {
+  const el = e.target.closest?.('[data-orang]');
+  if (el) { e.preventDefault(); e.stopPropagation(); popup(el); }
+}, true);
+if (halaman === 'login.html') return;
+if (!p) return location.replace('login.html?next=' + encodeURIComponent(halaman + location.search + location.hash));
+try { localStorage.setItem('nama', p.nama); } catch {}
+if (!['index.html', 'profil.html'].includes(halaman)) return;
+addEventListener('DOMContentLoaded', () => {
+  const aktif = halaman === 'profil.html' ? 1 : 0;
+  const rumah = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>';
+  document.body.insertAdjacentHTML('beforeend', `<style>
+  body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  #nav{position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:420px;margin:auto;z-index:9000;display:flex;padding:5px;border-radius:99px;background:#1b1c1ecc;border:1px solid #ffffff38;box-shadow:0 8px 24px #000a}
+  #nav a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;margin:0;border:0;color:#fff;text-decoration:none;font:700 11px Manrope,sans-serif}
+  #sorot{position:absolute;top:5px;bottom:5px;left:5px;width:calc(50% - 5px);border-radius:99px;background:#ffffff26;transition:transform .3s cubic-bezier(.3,1.3,.5,1),scale .15s,background .15s}
+  #sorot.geser{scale:1.08 1.18;background:#ffffff70}
+  </style><nav id="nav"><span id="sorot" style="transform:translateX(${aktif * 100}%)"></span>
+  <a href="index.html">${rumah}Beranda</a><a href="profil.html">${avatar(p.nama, p.mini, 24)}Profil</a></nav>`);
+  document.querySelectorAll('#nav a').forEach((a, n) => a.onclick = e => {
+    e.preventDefault();
+    if (n === aktif) return scrollTo({top:0, behavior:'smooth'});
+    const s = document.getElementById('sorot');
+    s.classList.add('geser'); s.style.transform = `translateX(${n * 100}%)`;
+    setTimeout(() => location.href = a.getAttribute('href'), 260);
+  });
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+});
+})();

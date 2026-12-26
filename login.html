@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Daftar</title>
+<style>*{box-sizing:border-box;margin:0}body{background:#000;color:#fff;font:500 15px Manrope,system-ui,sans-serif}
+main{max-width:420px;margin:auto;padding:28px 20px;display:flex;flex-direction:column;gap:14px;text-align:center}h1{color:#FFE600;font-size:22px}
+#lihat{display:flex;justify-content:center}input{width:100%;background:#111;color:#fff;border:1px solid #555;border-radius:99px;padding:14px 18px;font-size:16px}
+button,.tombol{background:#FFE600;color:#000;border:0;border-radius:99px;padding:14px;font-weight:800;font-size:14px;cursor:pointer}.gelap{background:#222;color:#fff}.merah{background:#e33;color:#fff}
+#pesan{color:#ff6b6b;min-height:20px}[hidden]{display:none!important}</style><script src="profil.js"></script></head><body><main><h1>Daftar dulu ya</h1><div id="lihat"></div>
+<label class="tombol gelap">Pilih foto dari galeri<input id="file" type="file" accept="image/*" hidden></label>
+<form id="f" novalidate style="display:flex;flex-direction:column;gap:14px"><input id="nm" maxlength="20" placeholder="Nama" autocomplete="name"><input id="um" type="number" inputmode="numeric" placeholder="Umur"><textarea id="bio" maxlength="150" rows="3" placeholder="Bio (boleh kosong)" style="width:100%;background:#111;color:#fff;border:1px solid #555;border-radius:18px;padding:14px 18px;font:16px system-ui"></textarea><p id="pesan" role="alert"></p><button>Masuk</button></form></main>
+<script>
+const $ = id => document.getElementById(id);
+const next = new URLSearchParams(location.search).get('next') || '';
+const tujuan = /^(index|chat|dengar|mabar|profil)\.html([?#].*)?$/.test(next) ? next : 'index.html';
+if (Profil.get()) location.replace(tujuan);
+const lama = Profil.simpanan() || {};
+let gambar = {foto:lama.foto, mini:lama.mini};
+try { $('nm').value = lama.nama || localStorage.getItem('nama') || ''; } catch {}
+$('um').value = lama.umur || ''; $('bio').value = lama.bio || '';
+const lihat = () => $('lihat').innerHTML = Profil.avatar($('nm').value, gambar.foto, 120);
+$('nm').oninput = lihat; lihat();
+$('file').onchange = async () => { try { gambar = await Profil.foto($('file').files[0]); lihat(); } catch { $('pesan').textContent = 'Foto tidak bisa dibuka, coba foto lain.'; } };
+$('f').onsubmit = e => { e.preventDefault();
+  const salah = Profil.cek($('nm').value, $('um').value);
+  if (salah) return $('pesan').textContent = salah;
+  try { Profil.simpan({nama:$('nm').value.trim(), umur:+$('um').value, bio:$('bio').value.trim().slice(0, 150), ...gambar}); location.replace(tujuan); }
+  catch { $('pesan').textContent = 'Penyimpanan browser penuh atau diblokir.'; } };
+</script></body></html>
