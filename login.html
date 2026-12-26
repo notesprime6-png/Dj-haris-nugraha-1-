@@ -5,7 +5,17 @@ main{max-width:420px;margin:auto;padding:28px 20px;display:flex;flex-direction:c
 button,.tombol{background:#FFE600;color:#000;border:0;border-radius:99px;padding:14px;font-weight:800;font-size:14px;cursor:pointer}.gelap{background:#222;color:#fff}.merah{background:#e33;color:#fff}
 #pesan{color:#ff6b6b;min-height:20px}[hidden]{display:none!important}</style><script src="profil.js"></script></head><body><main><h1>Daftar dulu ya</h1><div id="lihat"></div>
 <label class="tombol gelap">Pilih foto dari galeri<input id="file" type="file" accept="image/*" hidden></label>
-<form id="f" novalidate style="display:flex;flex-direction:column;gap:14px"><input id="nm" maxlength="20" placeholder="Nama" autocomplete="name"><input id="um" type="number" inputmode="numeric" placeholder="Umur"><textarea id="bio" maxlength="150" rows="3" placeholder="Bio (boleh kosong)" style="width:100%;background:#111;color:#fff;border:1px solid #555;border-radius:18px;padding:14px 18px;font:16px system-ui"></textarea><p id="pesan" role="alert"></p><button>Masuk</button></form></main>
+<form id="f" novalidate style="display:flex;flex-direction:column;gap:14px"><input id="nm" maxlength="20" placeholder="Nama" autocomplete="name"><input id="um" type="number" inputmode="numeric" placeholder="Umur"><textarea id="bio" maxlength="150" rows="3" placeholder="Bio (boleh kosong)" style="width:100%;background:#111;color:#fff;border:1px solid #555;border-radius:18px;padding:14px 18px;font:16px system-ui"></textarea><p id="pesan" role="alert"></p><a id="ikuti" class="tombol gelap" style="text-decoration:none" href="https://whatsapp.com/channel/0029VbEfydV84OmLP3V8lP1X" target="_blank" rel="noopener">Ikuti Saluran Dulu</a><button>Masuk</button><p id="saluran" role="status" style="color:#FFE600;min-height:20px"></p></form></main>
+<div id="muter" hidden><i></i></div>
+<div id="selamat" hidden role="dialog" aria-modal="true"><div><h1 id="ucapan"></h1><button id="mulai" type="button" class="tombol">Mulai</button></div></div>
+<style>
+#muter,#selamat{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}
+#muter i{width:56px;height:56px;border-radius:50%;border:5px solid #333;border-top-color:#FFE600;animation:putar .8s linear infinite}
+#selamat>div{background:#151515;border-radius:24px;padding:28px 22px;width:100%;max-width:320px;text-align:center;display:flex;flex-direction:column;gap:20px;overflow-wrap:anywhere}
+.goyang{animation:goyang .4s}
+@keyframes putar{to{transform:rotate(360deg)}}
+@keyframes goyang{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+</style>
 <script>
 const $ = id => document.getElementById(id);
 const next = new URLSearchParams(location.search).get('next') || '';
@@ -18,9 +28,45 @@ $('um').value = lama.umur || ''; $('bio').value = lama.bio || '';
 const lihat = () => $('lihat').innerHTML = Profil.avatar($('nm').value, gambar.foto, 120);
 $('nm').oninput = lihat; lihat();
 $('file').onchange = async () => { try { gambar = await Profil.foto($('file').files[0]); lihat(); } catch { $('pesan').textContent = 'Foto tidak bisa dibuka, coba foto lain.'; } };
-$('f').onsubmit = e => { e.preventDefault();
+const tombolMasuk = $('f').querySelector('button');
+let sudahIkuti = false, menunggu = false, sibuk = false;
+try { sudahIkuti = localStorage.getItem('ikutiSaluran') === '1'; } catch {}
+function dataBenar(){
   const salah = Profil.cek($('nm').value, $('um').value);
-  if (salah) return $('pesan').textContent = salah;
+  $('pesan').textContent = salah;
+  return !salah;
+}
+function masuk(){   // loading 1,5 detik lalu pop up selamat
+  if (sibuk || !dataBenar()) return;
+  sibuk = true; $('muter').hidden = false;
+  setTimeout(() => {
+    const nama = $('nm').value.trim();
+    $('ucapan').textContent = nama ? `Yeyy selamat ${nama}, kamu udah masuk!` : 'Yeyy selamat, kamu udah masuk!';
+    $('muter').hidden = true; $('selamat').hidden = false; $('mulai').focus();
+  }, 1500);
+}
+$('ikuti').onclick = () => {
+  sudahIkuti = menunggu = true;
+  try { localStorage.setItem('ikutiSaluran', '1'); } catch {}
+};
+function kembali(){
+  if (!menunggu || document.visibilityState !== 'visible') return;
+  menunggu = false;
+  $('saluran').textContent = 'Makasih udah ikuti saluran, masuk otomatis...';
+  masuk();
+}
+document.addEventListener('visibilitychange', kembali);
+addEventListener('focus', kembali);
+$('f').onsubmit = e => { e.preventDefault();
+  if (!dataBenar()) return;
+  if (!sudahIkuti) {
+    $('saluran').textContent = 'Harus ikuti saluran dulu!';
+    tombolMasuk.classList.remove('goyang'); void tombolMasuk.offsetWidth; tombolMasuk.classList.add('goyang');
+    return;
+  }
+  masuk();
+};
+$('mulai').onclick = () => {
   try { Profil.simpan({nama:$('nm').value.trim(), umur:+$('um').value, bio:$('bio').value.trim().slice(0, 150), ...gambar}); location.replace(tujuan); }
-  catch { $('pesan').textContent = 'Penyimpanan browser penuh atau diblokir.'; } };
+  catch { $('selamat').hidden = true; sibuk = false; $('pesan').textContent = 'Penyimpanan browser penuh atau diblokir.'; } };
 </script></body></html>
