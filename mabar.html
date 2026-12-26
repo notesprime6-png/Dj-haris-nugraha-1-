@@ -1,0 +1,234 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Main bareng - DJ Haris Nugraha</title>
+<style>
+*{box-sizing:border-box;font-family:Arial}body{margin:0;background:#0b0b12;color:#fff}
+.wrap{max-width:720px;margin:auto;padding:18px}h1{color:#ffe600;text-align:center}
+button{background:#ffe600;color:#000;border:0;padding:12px 18px;border-radius:50px;font-weight:bold}
+button.gelap{background:#222;color:#ffe600;border:1px solid #ffe600}
+input{width:100%;padding:13px;border-radius:12px;border:1px solid #444;background:#171722;color:#fff;margin:8px 0}
+.kartu{background:#171722;border:1px solid #333;border-radius:18px;padding:16px;margin:12px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+#pesan{height:260px;overflow:auto;background:#101018;border-radius:14px;padding:12px}
+.balon{background:#242433;padding:9px 12px;border-radius:14px;margin:8px 0}
+small{color:#aaa}label{display:flex;justify-content:space-between;padding:10px 0}
+audio{width:100%;margin:12px 0}.sembunyi{display:none}
+
+/* List Musik */
+#tombolList{width:100%;margin-top:10px}#tombolList span{display:inline-block;transition:transform .3s}
+#tombolList[aria-expanded=true] span{transform:rotate(180deg)}
+#listLagu{max-height:0;overflow-y:auto;visibility:hidden;transition:max-height .3s ease,visibility .3s;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#listLagu.buka{max-height:320px;visibility:visible;margin-top:8px}
+.lagu{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border-radius:12px;background:none;color:#fff;text-align:left;cursor:pointer}
+.lagu img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none}
+.lagu .teks{flex:1;min-width:0}.lagu b,.lagu small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lagu small{font-weight:normal;margin-top:3px}
+.lagu .ikon{flex:none;width:22px;text-align:center;color:#ffe600}
+.lagu.aktif{background:#2c2c1a}.lagu.aktif b{color:#ffe600}
+.gerak{display:inline-flex;gap:3px;align-items:flex-end;height:16px}
+.gerak i{width:4px;height:16px;background:#ffe600;transform-origin:bottom;animation:naik .8s ease-in-out infinite alternate}
+.gerak i:nth-child(2){animation-delay:-.5s}.gerak i:nth-child(3){animation-delay:-.2s}
+@keyframes naik{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+</style></head><body>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig={apiKey:"AIzaSyDJ6kO-iu_JbOxiZmDr4hrvEqUFFF5xsGM",authDomain:"dj-haris-nugraha.firebaseapp.com",projectId:"dj-haris-nugraha",storageBucket:"dj-haris-nugraha.firebasestorage.app",messagingSenderId:"1019477403324",appId:"1:1019477403324:web:037c4c4e50e0b3125b92b9"};
+firebase.initializeApp(firebaseConfig);const db=firebase.firestore();
+const lagu=[
+["AKIMILAKUO'LO ANJAY","Dj HarrisNugraha - AKIMILAKUO'LO ANJAY.mp3"],
+["Dua Tahun Ngana Se Tinggal","Dj HarrisNugraha - Dua Tahun Ngana Se Tinggal Ngana So Pigi.mp3"],
+["Hate Sabe Merindu","Dj HarrisNugraha - Hate Sabe Merindu.mp3"],
+["Ko Mama Larang","Dj HarrisNugraha - Ko Mama Larang.mp3"],
+["Minangkabau Tanah Nan Den Cinton","Dj HarrisNugraha - MINANGKABAU TANAH NAN DEN CINTON.mp3"],
+["Sa Pamit Mo Pulang","Dj HarrisNugraha - SA PAMIT MO PULANG.mp3"],
+["Sakit Yang Sa Rasa","Dj HarrisNugraha - Sakit Yang Sa Rasa Kini Kau Pergi (feat. LanaRmx).mp3"]];
+const $=id=>document.getElementById(id);
+// LOGO semua lagu: mau ganti, isi dengan link gambar kamu
+const LOGO_LAGU="data:image/jpeg;base64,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";
+let nama=localStorage.getItem('nama')||'',uid=localStorage.getItem('uid')||Math.random().toString(36).slice(2);
+localStorage.setItem('uid',uid);
+let ruangId='',data=null;
+const kodeAcak=()=>Math.random().toString(36).slice(2,8).toUpperCase();
+</script>
+<style>
+.wrap{display:none}#rb{max-width:520px;margin:auto;padding:14px 14px 90px}
+.hd{display:flex;align-items:center;gap:8px}.hd h2{flex:1;text-align:center;margin:0;font-size:18px}
+.br{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.br>*{flex:1}
+.av{display:flex;gap:10px;overflow:auto;text-align:center;font-size:11px;align-items:end}.av div{width:52px;flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.av i{display:grid;place-content:center;width:44px;height:44px;margin:2px auto;border-radius:50%;background:#333;font-style:normal;font-size:18px}.av .gil i{background:#ffe600;color:#000}
+#sh{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;z-index:9}#sh[hidden]{display:none}#sh>div{background:#171722;border-radius:20px 20px 0 0;padding:16px;width:100%;max-width:520px;margin:auto auto 0;max-height:85%;overflow:auto;text-align:center}
+#sh label{gap:8px;text-align:left}#sh label input{width:auto}#sh .lagu{cursor:pointer}
+#kt{position:fixed;bottom:0;left:0;right:0;max-width:520px;margin:auto;background:#0b0b12;padding:6px 10px}#kt div{display:flex;gap:8px;align-items:center}
+.kutip{border-left:3px solid #ffe600;padding-left:8px;color:#aaa;font-size:12px}.kecil{padding:4px 8px;font-size:11px}
+#qr{background:#fff;padding:10px;width:max-content;margin:10px auto}
+.op{display:block;width:100%;margin:8px 0;background:#222;color:#fff}.op.ok{background:#22c55e}.op.no{background:#ef4444}
+progress{width:100%;accent-color:#ffe600}.merah{background:#e33;color:#fff}
+/* gaya sesuai video contoh */
+body{background:#0e0f11}#rb{display:flex;flex-direction:column;min-height:100vh}
+#rb button,#sh button,#kt button{background:#fff;color:#000}
+#rb .gelap,#sh .gelap{background:#1c1d20;color:#fff;border:1px solid #333}
+#rb h1{color:#fff;font-size:18px}.hd button{width:40px;height:40px;padding:0;border-radius:50%}
+#rb .br,#sh .br{flex-direction:column}
+#rb .kartu{background:none;border:0;padding:8px 0;margin:0}
+.ruang{display:flex;gap:12px;align-items:center;padding:8px 0;cursor:pointer}.ruang img{width:44px;height:44px;border-radius:8px}.ruang small{display:block}
+#isiR,#isiR .dg{display:contents}#kini{order:1}#waktu{order:2}.ket{order:3}#av{order:4;margin:12px 0}#rb .aksiR{order:5}#jdl{order:6;border-top:1px solid #222;padding-top:12px;margin:8px 0}#chat{order:7}.hd{order:0}
+.lagu{background:none}#kini{padding:8px 0}.lagu small{display:block}
+progress{height:3px;accent-color:#fff}#waktu{display:flex;justify-content:space-between;font-size:11px;color:#888}
+#rb .aksiR{display:flex;justify-content:space-around;text-align:center}
+#rb .aksiR button{flex:1;background:none;color:#fff;border:0;padding:0;font-size:11px}
+.aksiR i{display:grid;place-content:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;background:#222327;font-style:normal;font-size:18px}
+.pesan{display:flex;gap:8px;align-items:flex-end;margin:10px 0}.pesan>i{width:28px;height:28px;flex:none;border-radius:50%;background:#6b4fd8;display:grid;place-content:center;font-style:normal;font-size:12px}
+.pesan small{display:block;margin:0 0 3px 4px}.gelembung{background:#1f2023;border-radius:16px;padding:8px 12px;width:fit-content;cursor:pointer;overflow-wrap:anywhere}
+.kutip{border-left:3px solid #888;background:#2b2c30;border-radius:6px;padding:4px 8px;margin-bottom:4px}
+#kt{background:#0e0f11}#tk{border-radius:99px;margin:0}#kt div button{width:42px;height:42px;padding:0;flex:none}
+#sh>div{background:#1a1b1e}#sh>div:before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:#555;margin:0 auto 12px}
+#sh .hd h2{text-align:left}.kode{letter-spacing:3px}
+#sh.tengah{align-items:center}#sh.tengah>div{margin:auto;max-width:320px;border-radius:20px}
+#sh.drop{background:none;align-items:flex-start}#sh.drop>div{margin:56px max(12px,calc(50vw - 248px)) 0 auto;width:250px;border-radius:18px;padding:8px;box-shadow:0 8px 30px #000}
+#sh.drop>div:before,#sh.drop p{display:none}
+#sh.drop button{display:flex;justify-content:space-between;width:100%;background:none;color:#fff;border-radius:0;border-bottom:1px solid #2c2d31;text-align:left;padding:11px}
+#sh.drop button.merah{color:#ff453a}
+#isiR>.kartu{order:5}#rb button.op,#sh button.op{background:#222327;color:#fff}#rb button.op.ok{background:#22c55e}#rb button.op.no{background:#ef4444}#rb button.merah,#sh button.merah{background:#e33;color:#fff}#sh.drop button.merah{background:none;color:#ff453a}
+</style>
+<div id="rb"></div><div id="sh" hidden><div></div></div>
+<script>
+(() => {
+const M = true, JENIS = M ? 'mabar' : 'dengar', JUDUL = M ? '🎮 Main bareng' : '🎧 Dengar Bersama';
+const C = db.collection('dengar_ruang'), el = $('rb'), au = new Audio(), ART = 'Dj HarrisNugraha';
+let id = '', d = null, off = [], segar = null, balas = null, denyut, klipKe = '', stop;
+const h = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const on = (i, f) => { if ($(i)) $(i).onclick = f; };
+const nm = () => localStorage.getItem('nama') || '';
+const host = () => d.hostId === uid, atur = () => host() || d.semuaAtur;
+const anggota = () => Object.entries(d.anggota || {}).map(([u, a]) => ({u, ...a})).filter(a => a.u === uid || Date.now() - a.lihat < 120000)
+  .sort((a, b) => (b.u === d.hostId) - (a.u === d.hostId) || a.masuk - b.masuk);
+const src = i => 'musik/' + encodeURIComponent(lagu[i][1]);
+const tx = f => db.runTransaction(async t => { const r = C.doc(id), s = await t.get(r); if (!s.exists) return; const x = f(s.data()); if (x) t.update(r, x); }).catch(() => alert('Gagal menyimpan. Cek internet.'));
+const tutup = () => { $('sh').hidden = true; segar = null; };
+function sheet(html, pasang, gaya = '', tombol = 'Tutup'){ $('sh').hidden = false; $('sh').className = gaya; $('sh').firstChild.innerHTML = html + `<p><button class="gelap" id="x">${tombol}</button></p>`; on('x', tutup); pasang?.(); }
+$('sh').onclick = e => { if (e.target === $('sh')) tutup(); };
+const baris = (i, ket) => `<div class="lagu" data-i="${i}"><img src="${LOGO_LAGU}" alt=""><span class="teks"><b>${h(lagu[i][0])}</b><small>${ART}${ket ? ' • ' + ket : ''}</small></span></div>`;
+
+/* ---- halaman depan ---- */
+function lobi(){
+  el.innerHTML = `<div class="hd"><button class="gelap" onclick="location.href='index.html'" aria-label="Kembali">&lt;</button><h2>${JUDUL}</h2><span style="width:40px"></span></div><input id="nm" placeholder="Nama kamu" maxlength="24" value="${h(nm())}">
+  <div class="br"><button id="buka">+ Buka ruang</button><button class="gelap" id="gab">Gabung dengan kode</button></div><div id="milik"></div><h3>Ruang aktif</h3><div id="akt">Memuat...</div>`;
+  const nama = () => { const n = $('nm').value.trim(); if (n) localStorage.setItem('nama', n); else $('nm').focus(); return n; };
+  const kartu = (s, kotak, kosong) => { kotak.innerHTML = kosong; const list = s.docs.filter(x => (x.data().jenis || 'dengar') === JENIS); if (list.length) kotak.innerHTML = '';
+    list.forEach(x => { const r = x.data(), b = document.createElement('div'); b.className = 'ruang';
+      const n = new Set([r.hostId, ...Object.entries(r.anggota || {}).filter(([, a]) => Date.now() - a.lihat < 120000).map(([u]) => u)]).size;
+      b.innerHTML = `<img src="${LOGO_LAGU}" alt=""><div><b>${h(r.nama)}</b><small>${h(r.host)} • ${n} ${M ? 'pemain' : 'pendengar'}</small></div>`; b.onclick = () => nama() && tanya(x.id, r); kotak.append(b); }); };
+  off = [C.where('publik', '==', true).onSnapshot(s => kartu(s, $('akt'), 'Belum ada ruang aktif')),
+    C.where('hostId', '==', uid).onSnapshot(s => { kartu(s, $('milik'), ''); if ($('milik').innerHTML) $('milik').insertAdjacentHTML('afterbegin', '<h3>Ruang kamu</h3>'); })];
+  on('buka', () => nama() && sheet(`<h3>Ruang baru</h3><input id="rn" placeholder="Nama ruang"><button id="ok">Buat</button>`, () => on('ok', async () => {
+    const r = await C.add({jenis:JENIS, nama:$('rn').value.trim() || 'Ruang ' + nm(), host:nm(), hostId:uid, kode:kodeAcak(), publik:true, semuaAtur:false, bolehMinta:true, lagu:0, main:false, posisi:0, diubah:Date.now(), peminta:nm(), antrian:[], anggota:{}, dikeluarkan:[], game:null});
+    tutup(); masukR(r.id); })));
+  on('gab', () => nama() && sheet('<h3>Gabung dengan kode</h3><input id="kd" placeholder="Kode ruang"><button id="ok">Gabung</button>', () => on('ok', () => cari($('kd').value))));
+}
+async function cari(k){
+  const s = await C.where('kode', '==', k.trim().toUpperCase()).limit(1).get();
+  if (s.empty || (s.docs[0].data().jenis || 'dengar') !== JENIS) return sheet('<p>Kode tidak ditemukan.</p>');
+  tanya(s.docs[0].id, s.docs[0].data());
+}
+function tanya(rid, r){
+  if (r.hostId === uid) return masukR(rid);
+  sheet(`<p>${M ? `Gabung ke ruang ${h(r.nama)}?` : `Gabung ke ruang ${h(r.nama)}? Musik di ponsel kamu akan mengikuti ruang ini.`}</p><button id="ok">Gabung</button>`, () => on('ok', () => nm() ? masukR(rid) : sheet('<p>Isi namamu dulu.</p>')));
+}
+
+/* ---- di dalam ruang ---- */
+async function masukR(rid){
+  const s = await C.doc(rid).get();
+  if (!s.exists || (s.data().dikeluarkan || []).includes(uid)) return sheet('<p>Kamu tidak bisa masuk ruang ini.</p>');
+  tutup(); off.forEach(f => f()); id = rid;
+  au.play().catch(() => {});   // buka izin suara selagi masih dalam klik
+  await C.doc(id).update({[`anggota.${uid}`]:{nama:nm(), masuk:s.data().anggota?.[uid]?.masuk || Date.now(), lihat:Date.now()}});
+  denyut = setInterval(() => C.doc(id).update({[`anggota.${uid}.lihat`]:Date.now()}).catch(() => {}), 30000);
+  el.innerHTML = `<div class="hd"><button class="gelap" id="bk">&lt;</button><h2 id="jd"></h2><button class="gelap" id="tt">⋮</button></div><p class="av" id="av"></p><div id="isiR"></div><h3 id="jdl">Obrolan ruang ⌄</h3><div id="chat"></div>
+  <form id="kt"><small id="bls"></small><div><input id="tk" placeholder="Tulis pesan" autocomplete="off"><button aria-label="Kirim">↑</button></div></form>`;
+  on('bk', () => pergi()); on('tt', menuR); balas = null; on('jdl', () => $('chat').hidden = !$('chat').hidden);
+  $('kt').onsubmit = e => { e.preventDefault(); const isi = $('tk').value.trim(); if (!isi) return;
+    C.doc(id).collection('pesan').add({nama:nm(), isi, waktu:Date.now(), balas}); $('tk').value = ''; balas = null; $('bls').textContent = ''; };
+  off = [C.doc(id).onSnapshot(x => { if (!x.exists) return pergi('Ruang sudah diakhiri.'); d = x.data();
+      if ((d.dikeluarkan || []).includes(uid)) return pergi('Kamu dikeluarkan dari ruang.'); gambar(); segar?.(); }),
+    C.doc(id).collection('pesan').orderBy('waktu').limitToLast(100).onSnapshot(q => { const c = $('chat'); c.innerHTML = '';
+      if (q.empty === true) c.innerHTML = '<p style="text-align:center;color:#888">Belum ada pesan.</p>';
+      q.forEach(x => { const p = x.data(), b = document.createElement('div'); b.className = 'pesan';
+        b.innerHTML = `<i>${h(p.nama?.[0])}</i><div><small>${h(p.nama)}</small><div class="gelembung" title="Ketuk untuk membalas">${p.balas ? `<div class="kutip"><b>${h(p.balas.nama)}</b><br>${h(p.balas.isi)}</div>` : ''}${h(p.isi)}</div></div>`;
+        b.querySelector('.gelembung').onclick = () => { balas = {nama:p.nama, isi:p.isi.slice(0, 80)}; $('bls').textContent = `Membalas ${p.nama}: ${balas.isi}`; $('tk').focus(); }; c.append(b); });
+      c.lastChild?.scrollIntoView({block:'nearest'}); })];
+}
+function pergi(pesan){
+  off.forEach(f => f()); off = []; clearInterval(denyut); clearTimeout(stop); au.pause(); au.removeAttribute('src'); klipKe = '';
+  if (!pesan) C.doc(id).update({[`anggota.${uid}`]:firebase.firestore.FieldValue.delete()}).catch(() => {});
+  id = ''; d = null; tutup(); lobi(); if (pesan) sheet(`<p>${pesan}</p>`);
+}
+function gambar(){
+  const a = anggota(); $('jd').textContent = d.nama;
+  $('av').innerHTML = a.slice(0, 6).map(x => `<div class="${d.game?.giliran === x.u ? 'gil' : ''}">${x.u === d.hostId ? '👑' : ''}<i>${h(x.nama[0])}</i>${x.u === uid ? 'Kamu' : h(x.nama)}</div>`).join('') + (a.length > 6 ? `<b>+${a.length - 6} lainnya</b>` : '');
+  gambarMain(a);
+}
+function undangR(){
+  const url = location.href.split('?')[0] + `?kode=${d.kode}`;
+  sheet(`<h3>Undang ke ruang</h3><h1 class="kode">${d.kode}</h1><div id="qr"></div><div class="br"><button id="bg">Bagikan tautan</button><button class="gelap" id="sl">Salin kode</button></div>`, () => {
+    const qr = () => { if ($('qr')) new QRCode($('qr'), {text:url, width:160, height:160}); };
+    if (window.QRCode) qr(); else { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = qr; document.head.append(s); }
+    const salin = (t, b) => navigator.clipboard?.writeText(t).then(() => $(b).textContent = 'Tersalin ✓');
+    on('bg', () => navigator.share ? navigator.share({url}).catch(() => {}) : salin(url, 'bg')); on('sl', () => salin(d.kode, 'sl')); });
+}
+function menuR(){
+  if (!d) return;
+  const item = (k, t, ikon, kelas = '') => `<button id="${k}" class="${kelas}"><span>${t}</span><span>${ikon}</span></button>`;
+  const cek = (k, t) => item('c_' + k, (d[k] ? '✓ ' : '') + t, '');
+  sheet(host() ? item('en', 'Nama ruang', '✎') + cek('publik', 'Tampilkan di Ruang aktif') + (M ? '' : cek('semuaAtur', 'Semua boleh mengatur musik') + cek('bolehMinta', 'Anggota boleh minta lagu')) +
+    item('kl', 'Keluarkan anggota', '👤') + item('gk', 'Ganti kode', '▦') + item('ak', 'Akhiri ruang', '✕', 'merah') + (M ? item('ml', 'Mulai Tebak Lagu', '🎮') : '') + item('kr', 'Keluar', '⎋', 'merah')
+    : item('kr', 'Keluar', '⎋', 'merah'), () => {
+    ['publik', 'semuaAtur', 'bolehMinta'].forEach(k => on('c_' + k, () => { d[k] = !d[k]; C.doc(id).update({[k]:d[k]}); menuR(); }));
+    on('en', () => sheet(`<h3>Nama ruang</h3><input id="nr" maxlength="40" value="${h(d.nama)}"><button id="sv">Simpan</button>`, () => on('sv', () => { C.doc(id).update({nama:$('nr').value.trim() || d.nama}); tutup(); }), 'tengah'));
+    on('gk', () => { C.doc(id).update({kode:kodeAcak()}); tutup(); });
+    on('ml', () => { mulai(); tutup(); });
+    on('ak', () => sheet('<p>Akhiri ruang?</p><button class="merah" id="ya">Akhiri</button>', () => on('ya', () => C.doc(id).delete()), 'tengah', 'Batal'));
+    on('kr', () => pergi());
+    on('kl', () => sheet('<h3>Keluarkan anggota</h3>' + (anggota().filter(x => x.u !== uid).map(x => `<button class="op" data-u="${h(x.u)}">✕ ${h(x.nama)}</button>`).join('') || '<p>Belum ada anggota lain.</p>'), () =>
+      $('sh').querySelectorAll('[data-u]').forEach(b => b.onclick = () => { C.doc(id).update({dikeluarkan:firebase.firestore.FieldValue.arrayUnion(b.dataset.u), [`anggota.${b.dataset.u}`]:firebase.firestore.FieldValue.delete()}); tutup(); })));
+  }, 'drop');
+}
+
+/* ---- Main bareng ---- */
+const kocok = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+function mulai(){
+  const semua = lagu.map((_, i) => i), urut = []; while (urut.length < 10) urut.push(...kocok(semua));
+  const soal = urut.slice(0, 10).map(l => ({l, ops:kocok([l, ...kocok(semua.filter(i => i !== l)).slice(0, 3)]).join(), at:20 + Math.random() * 60}));
+  C.doc(id).update({game:{soal, n:0, giliran:uid, jawab:null, skor:{}, selesai:false, tanda:Date.now()}});
+}
+const berikut = () => tx(x => { const g = x.game, a = anggota(); if (g.n >= 9) return {'game.selesai':true, 'game.giliran':''};
+  const i = a.findIndex(p => p.u === g.giliran); return {'game.n':g.n + 1, 'game.jawab':null, 'game.giliran':a[(i + 1) % a.length].u}; });
+function klip(){
+  const q = d.game.soal[d.game.n]; clearTimeout(stop); au.src = src(q.l);
+  au.onloadeddata = () => { au.currentTime = Math.min(q.at, au.duration - 4); au.play().catch(() => {}); stop = setTimeout(() => au.pause(), 3000); };
+}
+function gambarMain(a){
+  const g = d.game, box = $('isiR'), nama = u => h(d.anggota?.[u]?.nama || 'Pemain');
+  const skor = g ? [...new Set([...a.map(p => p.u), ...Object.keys(g.skor)])].map(u => [u, g.skor[u] || 0]).sort((x, y) => y[1] - x[1]) : [];
+  const papan = skor.map(([u, s], n) => `<div>${g?.selesai ? ['🥇', '🥈', '🥉'][n] || n + 1 + '.' : ''} ${nama(u)}: <b>${s}</b></div>`).join('');
+  let isi;
+  if (!g) isi = `<p>${host() ? 'Undang teman, lalu mulai.' : 'Menunggu host memulai.'}</p>${host() ? '<button id="ml2">Mulai Tebak Lagu</button>' : ''}`;
+  else if (g.selesai) isi = `<h3>Peringkat</h3>${papan}${host() ? '<button id="ml2">Main lagi</button>' : ''}`;
+  else { const q = g.soal[g.n], saya = g.giliran === uid, sudah = g.jawab !== null;
+    isi = `<b>Ronde ${g.n + 1} dari 10</b><p>Giliran ${saya ? 'kamu' : nama(g.giliran)}</p><button class="gelap" id="du">♪ Dengar potongan</button>` +
+      q.ops.split(',').map(i => `<button class="op ${sudah && +i === q.l ? 'ok' : sudah && +i === g.jawab ? 'no' : ''}" data-i="${i}" ${saya && !sudah ? '' : 'disabled'}>${h(lagu[i][0])}<br><small>${ART}</small></button>`).join('') +
+      (sudah && (saya || host()) ? '<button id="lj">Lanjut</button>' : !sudah && host() && !saya ? '<button class="gelap kecil" id="lj">Lewati giliran</button>' : '') + papan;
+  }
+  box.innerHTML = `<div class="kartu">${isi}<p><button class="gelap" id="ud">Undang</button></p></div>`;
+  on('ud', undangR); on('ml2', mulai); on('lj', berikut); on('du', klip);
+  box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => tx(x => { const gm = x.game; if (gm.giliran !== uid || gm.jawab !== null || gm.n !== g.n) return;
+    return {'game.jawab':+b.dataset.i, [`game.skor.${uid}`]:(gm.skor[uid] || 0) + (+b.dataset.i === gm.soal[gm.n].l ? 100 : 0)}; }));
+  const kunci = g && !g.selesai ? g.tanda + ':' + g.n : '';
+  if (kunci !== klipKe) { klipKe = kunci; if (kunci) klip(); else au.pause(); }
+}
+setInterval(() => { if (d && !M && au.src) sinkron(); }, 3000);
+document.title = JUDUL.slice(3) + ' - DJ Haris Nugraha';
+lobi();
+const k = new URLSearchParams(location.search).get('kode'); if (k) cari(k);
+})();
+</script>
+</body></html>
