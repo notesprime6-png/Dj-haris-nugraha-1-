@@ -29,7 +29,8 @@ audio{width:100%;margin:12px 0}.sembunyi{display:none}
 .gerak i{width:4px;height:16px;background:#ffe600;transform-origin:bottom;animation:naik .8s ease-in-out infinite alternate}
 .gerak i:nth-child(2){animation-delay:-.5s}.gerak i:nth-child(3){animation-delay:-.2s}
 @keyframes naik{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
-</style></head><body><div class="wrap">
+</style><script>if(new URLSearchParams(location.search).has('mabar'))location.replace('mabar.html'+location.search)</script>
+</head><body><div class="wrap">
 <a href="index.html" style="color:#ffe600;text-decoration:none;font-weight:bold">← Kembali ke halaman utama</a><h1>🎧 Dengar Bersama</h1>
 <div id="awal">
 <input id="nama" placeholder="Nama kamu">
@@ -203,7 +204,7 @@ progress{height:3px;accent-color:#fff}#waktu{display:flex;justify-content:space-
 <div id="rb"></div><div id="sh" hidden><div></div></div>
 <script>
 (() => {
-const M = new URLSearchParams(location.search).has('mabar'), JENIS = M ? 'mabar' : 'dengar', JUDUL = M ? '🎮 Main bareng' : '🎧 Dengar Bersama';
+const M = false, JENIS = M ? 'mabar' : 'dengar', JUDUL = M ? '🎮 Main bareng' : '🎧 Dengar Bersama';
 const C = db.collection('dengar_ruang'), el = $('rb'), au = new Audio(), ART = 'Dj HarrisNugraha';
 let id = '', d = null, off = [], segar = null, balas = null, denyut, klipKe = '', stop;
 const h = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -226,7 +227,7 @@ function lobi(){
   const nama = () => { const n = $('nm').value.trim(); if (n) localStorage.setItem('nama', n); else $('nm').focus(); return n; };
   const kartu = (s, kotak, kosong) => { kotak.innerHTML = kosong; const list = s.docs.filter(x => (x.data().jenis || 'dengar') === JENIS); if (list.length) kotak.innerHTML = '';
     list.forEach(x => { const r = x.data(), b = document.createElement('div'); b.className = 'ruang';
-      const n = Object.values(r.anggota || {}).filter(a => Date.now() - a.lihat < 120000).length;
+      const n = new Set([r.hostId, ...Object.entries(r.anggota || {}).filter(([, a]) => Date.now() - a.lihat < 120000).map(([u]) => u)]).size;
       b.innerHTML = `<img src="${LOGO_LAGU}" alt=""><div><b>${h(r.nama)}</b><small>${h(r.host)} • ${n} ${M ? 'pemain' : 'pendengar'}</small></div>`; b.onclick = () => nama() && tanya(x.id, r); kotak.append(b); }); };
   off = [C.where('publik', '==', true).onSnapshot(s => kartu(s, $('akt'), 'Belum ada ruang aktif')),
     C.where('hostId', '==', uid).onSnapshot(s => { kartu(s, $('milik'), ''); if ($('milik').innerHTML) $('milik').insertAdjacentHTML('afterbegin', '<h3>Ruang kamu</h3>'); })];
@@ -275,10 +276,10 @@ function pergi(pesan){
 function gambar(){
   const a = anggota(); $('jd').textContent = d.nama;
   $('av').innerHTML = a.slice(0, 6).map(x => `<div class="${d.game?.giliran === x.u ? 'gil' : ''}">${x.u === d.hostId ? '👑' : ''}<i>${h(x.nama[0])}</i>${x.u === uid ? 'Kamu' : h(x.nama)}</div>`).join('') + (a.length > 6 ? `<b>+${a.length - 6} lainnya</b>` : '');
-  M ? gambarMain(a) : gambarDengar();
+  gambarDengar();
 }
 function undangR(){
-  const url = location.href.split('?')[0] + `?${M ? 'mabar&' : ''}kode=${d.kode}`;
+  const url = location.href.split('?')[0] + `?kode=${d.kode}`;
   sheet(`<h3>Undang ke ruang</h3><h1 class="kode">${d.kode}</h1><div id="qr"></div><div class="br"><button id="bg">Bagikan tautan</button><button class="gelap" id="sl">Salin kode</button></div>`, () => {
     const qr = () => { if ($('qr')) new QRCode($('qr'), {text:url, width:160, height:160}); };
     if (window.QRCode) qr(); else { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = qr; document.head.append(s); }
@@ -315,7 +316,7 @@ function gambarDengar(){
     <div class="ket"><small>${host() ? 'Kamu yang mengatur musik' : d.semuaAtur ? 'Semua boleh mengatur musik' : 'Host yang mengatur musik'}</small> <button class="kecil" id="su" hidden>🔊 Nyalakan suara</button></div>
     <div class="br aksiR" style="flex-direction:row">${bulat('q', '☰', 'Berikutnya')}${atur() ? bulat('tb', '＋', 'Tambah lagu') : ''}${host() ? bulat('pm', '📥', 'Permintaan') : bulat('mt', '＋', 'Minta lagu')}${bulat('ud', '↗', 'Undang')}</div></div>`;
     on('su', () => au.play().then(() => $('su').hidden = true)); on('ud', undangR); on('q', antre); on('pm', permintaan); on('mt', minta);
-    on('tb', () => sheet('<h3>Tambah lagu</h3>' + lagu.map((_, i) => baris(i)).join(''), () => $('sh').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { C.doc(id).update(putar(+b.dataset.i, nm())); tutup(); })));
+    on('tb', () => sheet('<h3>Tambah lagu</h3>' + lagu.map((_, i) => baris(i)).join(''), () => $('sh').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { tx(x => ({antrian:[...(x.antrian || []), {id:kodeAcak(), l:+b.dataset.i, uid, nama:nm(), tambah:true}]})); tutup(); })));
   }
   $('kini').innerHTML = `<img src="${LOGO_LAGU}" alt=""><span class="teks"><b>${h(lagu[d.lagu][0])}</b><small>${ART}</small><small>Diminta ${h(d.peminta || d.host)}</small></span>${atur() ? '<button class="gelap kecil" id="pp"></button><button class="gelap kecil" id="nx">⏭</button>' : ''}`;
   on('nx', () => lanjut(d.diubah)); on('pp', () => tx(x => ({main:!x.main, posisi:au.currentTime, diubah:Date.now()})));
@@ -334,7 +335,7 @@ au.onended = () => { if (d && !M) lanjut(d.diubah); };
 const menit = t => `${Math.floor(t / 60 || 0)}:${String(Math.floor(t % 60 || 0)).padStart(2, '0')}`;
 au.ontimeupdate = () => { if (!$('pg')) return; $('pg').value = au.currentTime / au.duration || 0; $('w1').textContent = menit(au.currentTime); $('w2').textContent = menit(au.duration); };
 function permintaan(){
-  segar = () => sheet('<div class="hd"><h2>Permintaan</h2></div>' + ((d.antrian || []).map(a => baris(a.l, 'Diminta ' + h(a.nama)) + `<button class="gelap kecil" data-h="${h(a.id)}">Hapus</button>`).join('') || '<p>Belum ada permintaan</p>'),
+  segar = () => sheet('<div class="hd"><h2>Permintaan</h2></div>' + ((d.antrian || []).filter(a => !a.tambah).map(a => baris(a.l, 'Diminta ' + h(a.nama)) + `<button class="gelap kecil" data-h="${h(a.id)}">Hapus</button>`).join('') || '<p>Belum ada permintaan</p>'),
     () => $('sh').querySelectorAll('[data-h]').forEach(b => b.onclick = () => tx(x => ({antrian:x.antrian.filter(a => a.id !== b.dataset.h)}))));
   segar();
 }
@@ -347,44 +348,12 @@ function antre(){
 function minta(){
   if (!d.bolehMinta) return sheet('<p>Permintaan lagu dimatikan host.</p>');
   sheet('<h3>Minta lagu</h3><input id="cr" placeholder="Cari lagu"><p id="ss"></p><div id="hs"></div>', () => {
-    const isi = () => { $('ss').textContent = `Sisa ${Math.max(0, 5 - (d.antrian || []).filter(a => a.uid === uid).length)} permintaan`;
+    const isi = () => { $('ss').textContent = `Sisa ${Math.max(0, 5 - (d.antrian || []).filter(a => a.uid === uid && !a.tambah).length)} permintaan`;
       $('hs').innerHTML = lagu.map((l, i) => l[0].toLowerCase().includes($('cr').value.toLowerCase()) ? baris(i) : '').join('');
-      $('hs').querySelectorAll('[data-i]').forEach(b => b.onclick = () => tx(x => { const q = x.antrian || []; if (x.bolehMinta && q.filter(a => a.uid === uid).length < 5) return {antrian:[...q, {id:kodeAcak(), l:+b.dataset.i, uid, nama:nm()}]}; })); };
+      $('hs').querySelectorAll('[data-i]').forEach(b => b.onclick = () => tx(x => { const q = x.antrian || []; if (x.bolehMinta && q.filter(a => a.uid === uid && !a.tambah).length < 5) return {antrian:[...q, {id:kodeAcak(), l:+b.dataset.i, uid, nama:nm()}]}; })); };
     $('cr').oninput = isi; isi(); segar = isi; }, 'tengah', 'Selesai');
 }
 
-/* ---- Main bareng ---- */
-const kocok = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
-function mulai(){
-  const semua = lagu.map((_, i) => i), urut = []; while (urut.length < 10) urut.push(...kocok(semua));
-  const soal = urut.slice(0, 10).map(l => ({l, ops:kocok([l, ...kocok(semua.filter(i => i !== l)).slice(0, 3)]).join(), at:20 + Math.random() * 60}));
-  C.doc(id).update({game:{soal, n:0, giliran:uid, jawab:null, skor:{}, selesai:false, tanda:Date.now()}});
-}
-const berikut = () => tx(x => { const g = x.game, a = anggota(); if (g.n >= 9) return {'game.selesai':true, 'game.giliran':''};
-  const i = a.findIndex(p => p.u === g.giliran); return {'game.n':g.n + 1, 'game.jawab':null, 'game.giliran':a[(i + 1) % a.length].u}; });
-function klip(){
-  const q = d.game.soal[d.game.n]; clearTimeout(stop); au.src = src(q.l);
-  au.onloadeddata = () => { au.currentTime = Math.min(q.at, au.duration - 4); au.play().catch(() => {}); stop = setTimeout(() => au.pause(), 3000); };
-}
-function gambarMain(a){
-  const g = d.game, box = $('isiR'), nama = u => h(d.anggota?.[u]?.nama || 'Pemain');
-  const skor = g ? [...new Set([...a.map(p => p.u), ...Object.keys(g.skor)])].map(u => [u, g.skor[u] || 0]).sort((x, y) => y[1] - x[1]) : [];
-  const papan = skor.map(([u, s], n) => `<div>${g?.selesai ? ['🥇', '🥈', '🥉'][n] || n + 1 + '.' : ''} ${nama(u)}: <b>${s}</b></div>`).join('');
-  let isi;
-  if (!g) isi = `<p>${host() ? 'Undang teman, lalu mulai.' : 'Menunggu host memulai.'}</p>${host() ? '<button id="ml2">Mulai Tebak Lagu</button>' : ''}`;
-  else if (g.selesai) isi = `<h3>Peringkat</h3>${papan}${host() ? '<button id="ml2">Main lagi</button>' : ''}`;
-  else { const q = g.soal[g.n], saya = g.giliran === uid, sudah = g.jawab !== null;
-    isi = `<b>Ronde ${g.n + 1} dari 10</b><p>Giliran ${saya ? 'kamu' : nama(g.giliran)}</p><button class="gelap" id="du">♪ Dengar potongan</button>` +
-      q.ops.split(',').map(i => `<button class="op ${sudah && +i === q.l ? 'ok' : sudah && +i === g.jawab ? 'no' : ''}" data-i="${i}" ${saya && !sudah ? '' : 'disabled'}>${h(lagu[i][0])}<br><small>${ART}</small></button>`).join('') +
-      (sudah && (saya || host()) ? '<button id="lj">Lanjut</button>' : !sudah && host() && !saya ? '<button class="gelap kecil" id="lj">Lewati giliran</button>' : '') + papan;
-  }
-  box.innerHTML = `<div class="kartu">${isi}<p><button class="gelap" id="ud">Undang</button></p></div>`;
-  on('ud', undangR); on('ml2', mulai); on('lj', berikut); on('du', klip);
-  box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => tx(x => { const gm = x.game; if (gm.giliran !== uid || gm.jawab !== null || gm.n !== g.n) return;
-    return {'game.jawab':+b.dataset.i, [`game.skor.${uid}`]:(gm.skor[uid] || 0) + (+b.dataset.i === gm.soal[gm.n].l ? 100 : 0)}; }));
-  const kunci = g && !g.selesai ? g.tanda + ':' + g.n : '';
-  if (kunci !== klipKe) { klipKe = kunci; if (kunci) klip(); else au.pause(); }
-}
 setInterval(() => { if (d && !M && au.src) sinkron(); }, 3000);
 document.title = JUDUL.slice(3) + ' - DJ Haris Nugraha';
 lobi();
