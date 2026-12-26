@@ -199,7 +199,7 @@ progress{height:3px;accent-color:#fff}#waktu{display:flex;justify-content:space-
 #sh.drop>div:before,#sh.drop p{display:none}
 #sh.drop button{display:flex;justify-content:space-between;width:100%;background:none;color:#fff;border-radius:0;border-bottom:1px solid #2c2d31;text-align:left;padding:11px}
 #sh.drop button.merah{color:#ff453a}
-#isiR>.kartu{order:5}#rb button.op,#sh button.op{background:#222327;color:#fff}#rb button.op.ok{background:#22c55e}#rb button.op.no{background:#ef4444}#rb button.merah,#sh button.merah{background:#e33;color:#fff}#sh.drop button.merah{background:none;color:#ff453a}
+#rb>.hd{position:sticky;top:0;z-index:5;background:#0e0f11;padding:8px 0}#isiR>.kartu{order:5}#rb button.op,#sh button.op{background:#222327;color:#fff}#rb button.op.ok{background:#22c55e}#rb button.op.no{background:#ef4444}#rb button.merah,#sh button.merah{background:#e33;color:#fff}#sh.drop button.merah{background:none;color:#ff453a}
 </style>
 <div id="rb"></div><div id="sh" hidden><div></div></div>
 <script>
@@ -266,7 +266,7 @@ async function masukR(rid){
       q.forEach(x => { const p = x.data(), b = document.createElement('div'); b.className = 'pesan';
         b.innerHTML = `<i>${h(p.nama?.[0])}</i><div><small>${h(p.nama)}</small><div class="gelembung" title="Ketuk untuk membalas">${p.balas ? `<div class="kutip"><b>${h(p.balas.nama)}</b><br>${h(p.balas.isi)}</div>` : ''}${h(p.isi)}</div></div>`;
         b.querySelector('.gelembung').onclick = () => { balas = {nama:p.nama, isi:p.isi.slice(0, 80)}; $('bls').textContent = `Membalas ${p.nama}: ${balas.isi}`; $('tk').focus(); }; c.append(b); });
-      c.lastChild?.scrollIntoView({block:'nearest'}); })];
+      if (innerHeight + scrollY > document.body.scrollHeight - 200) c.lastChild?.scrollIntoView({block:'nearest'}); })];
 }
 function pergi(pesan){
   off.forEach(f => f()); off = []; clearInterval(denyut); clearTimeout(stop); au.pause(); au.removeAttribute('src'); klipKe = '';
@@ -280,11 +280,15 @@ function gambar(){
 }
 function undangR(){
   const url = location.href.split('?')[0] + `?kode=${d.kode}`;
-  sheet(`<h3>Undang ke ruang</h3><h1 class="kode">${d.kode}</h1><div id="qr"></div><div class="br"><button id="bg">Bagikan tautan</button><button class="gelap" id="sl">Salin kode</button></div>`, () => {
+  sheet(`<h3>Undang ke ruang</h3><h1 class="kode">${d.kode}</h1><div id="qr"></div><div class="br"><button id="bg">Bagikan tautan</button><button class="gelap" id="sl">Salin kode</button><button class="gelap" id="kc">Kirim ke Chat Room</button></div>`, () => {
     const qr = () => { if ($('qr')) new QRCode($('qr'), {text:url, width:160, height:160}); };
     if (window.QRCode) qr(); else { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = qr; document.head.append(s); }
     const salin = (t, b) => navigator.clipboard?.writeText(t).then(() => $(b).textContent = 'Tersalin ✓');
-    on('bg', () => navigator.share ? navigator.share({url}).catch(() => {}) : salin(url, 'bg')); on('sl', () => salin(d.kode, 'sl')); });
+    on('bg', () => navigator.share ? navigator.share({url}).catch(() => {}) : salin(url, 'bg')); on('sl', () => salin(d.kode, 'sl'));
+    on('kc', () => { const b = $('kc'); b.disabled = true;
+      db.collection('pesan').add({uid, nama:nm().slice(0, 20), teks:'Undangan Dengar Bersama: ' + String(d.nama).slice(0, 80), waktu:firebase.firestore.FieldValue.serverTimestamp(),
+        undangan:{jenis:'dengar', rid:id, nama:d.nama, host:d.host, jumlah:anggota().length, lagu:lagu[d.lagu][0]}})
+        .then(() => b.textContent = 'Terkirim ✓').catch(e => { b.disabled = false; b.textContent = 'Gagal (' + e.code + '), coba lagi'; }); }); });
 }
 function menuR(){
   if (!d) return;
@@ -358,6 +362,9 @@ setInterval(() => { if (d && !M && au.src) sinkron(); }, 3000);
 document.title = JUDUL.slice(3) + ' - DJ Haris Nugraha';
 lobi();
 const k = new URLSearchParams(location.search).get('kode'); if (k) cari(k);
+const g = new URLSearchParams(location.search).get('gabung');
+if (g) { history.replaceState(null, '', location.pathname);
+  if (nm()) masukR(g); else sheet('<h3>Nama kamu</h3><input id="ng" maxlength="20"><button id="ok">Gabung</button>', () => on('ok', () => { const n = $('ng').value.trim(); if (n) { localStorage.setItem('nama', n); masukR(g); } })); }
 })();
 </script>
 </body></html>
