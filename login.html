@@ -45,8 +45,6 @@ function masuk(){   // loading 1,5 detik lalu pop up selamat
     $('muter').hidden = true; $('selamat').hidden = false; $('mulai').focus();
   }, 1500);
 }
-// Dihitung sudah ikuti hanya kalau: tombol saluran diklik, tab langsung pergi, lalu baru balik setelah 3 detik atau lebih
-let diklik = 0, pergi = 0;
 let kodeBenar = false;
 try { kodeBenar = localStorage.getItem('kodeSaluran') === '1'; } catch {}
 function sudah(){
@@ -56,18 +54,11 @@ function sudah(){
   $('saluran').textContent = '';
 }
 if (sudahIkuti) sudah();
-$('ikuti').onclick = () => { diklik = Date.now(); pergi = 0; };
-// menyentuh bagian lain (galeri foto, kolom isian) berarti bukan sedang ke WhatsApp
-addEventListener('click', e => { if (!e.target.closest('#ikuti')) diklik = pergi = 0; }, true);
-addEventListener('focusin', e => { if (e.target.matches('input,textarea')) diklik = pergi = 0; });
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { if (diklik && Date.now() - diklik < 5000) pergi = Date.now(); return; }
-  if (pergi && Date.now() - pergi >= 3000) {
-    try { localStorage.setItem('ikutiSaluran', '2'); } catch {}
-    sudah();
-  }
-  diklik = pergi = 0;
-});
+// kolom kode muncul saat tombol diklik, sebelum WhatsApp terbuka (tidak bergantung pada deteksi balik ke tab)
+$('ikuti').onclick = () => {
+  try { localStorage.setItem('ikutiSaluran', '2'); } catch {}
+  sudah();
+};
 $('f').onsubmit = e => { e.preventDefault();
   if (!dataBenar()) return;
   if (!kodeBenar) {
