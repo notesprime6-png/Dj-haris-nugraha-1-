@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
-<head>
+<head><script src="profil.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aesthetic Vibes Sound Haris Nugraha</title>
@@ -362,6 +362,7 @@ tampil();
 .ps-kamu small{display:block;color:#aaa}.ps-kamu strong{font-size:22px}
 /* player tidak ditampilkan di Tebak Lagu & Papan skor */
 #tebak .tk-mini{display:none}
+.ps-foto{position:relative;display:flex}.ps-foto em{position:absolute;bottom:-6px;left:50%;translate:-50%;min-width:20px;height:20px;font-size:11px}.ps-p b{margin-top:4px}
 #tebak.papan{padding-bottom:100px}
 </style>
 
@@ -526,7 +527,7 @@ const ribuan = n => (+n || 0).toLocaleString('id-ID');
 const skorLokal = () => { try { return JSON.parse(ambil('tebak:papan')) || {}; } catch { return {}; } };
 function tambah(r, poin){
   const h = hariIni(), m = senin();
-  return {nama:ambil('nama').slice(0, 24),
+  return {nama:ambil('nama').slice(0, 24), foto:Profil.get()?.mini || '',
     poinHariIni:(r.tanggal === h ? +r.poinHariIni || 0 : 0) + poin, tanggal:h,
     poinMingguIni:(r.minggu === m ? +r.poinMingguIni || 0 : 0) + poin, minggu:m,
     poinSepanjangMasa:(+r.poinSepanjangMasa || 0) + poin,
@@ -538,8 +539,8 @@ const muat = src => new Promise((ok, x) => { const e = document.createElement('s
 function db(){   // database yang sama dengan Dengar Bersama, dimuat hanya saat perlu
   return janjiDb ||= batasWaktu((async () => {
     const u = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-';
-    await muat(u + 'app-compat.js'); await muat(u + 'firestore-compat.js');
-    if (!firebase.apps.length) firebase.initializeApp({apiKey:"AIzaSyDJ6kO-iu_JbOxiZmDr4hrvEqUFFF5xsGM",authDomain:"dj-haris-nugraha.firebaseapp.com",projectId:"dj-haris-nugraha",storageBucket:"dj-haris-nugraha.firebasestorage.app",messagingSenderId:"1019477403324",appId:"1:1019477403324:web:037c4c4e50e0b3125b92b9"});
+    await Profil.muat();
+    if (!firebase.apps.some(a => a.name === '[DEFAULT]')) firebase.initializeApp({apiKey:"AIzaSyDJ6kO-iu_JbOxiZmDr4hrvEqUFFF5xsGM",authDomain:"dj-haris-nugraha.firebaseapp.com",projectId:"dj-haris-nugraha",storageBucket:"dj-haris-nugraha.firebasestorage.app",messagingSenderId:"1019477403324",appId:"1:1019477403324:web:037c4c4e50e0b3125b92b9"});
     return firebase.firestore();
   })()).catch(e => { janjiDb = null; throw e; });
 }
@@ -593,21 +594,22 @@ async function isiPapan(tab){
     online = false; saya = skorLokal(); data = [{id:uid, ...saya}];
   }
   if (no !== giliran || !kotak.isConnected) return;
-  data = data.filter(berlaku).sort((a, b) => b[kol] - a[kol]);
-  const podium = (n, warna) => { const r = data[n - 1]; return `<div class="ps-p p${n}"><span>${n === 1 ? '👑' : ''}</span><em>${n}</em><b class="ps-nm">${r ? aman(r.nama || 'Pemain') : '-'}</b><div class="ps-kotak">${r ? `<i style="background:${warna}">${n}</i><strong>${ribuan(r[kol])}</strong><small>poin</small>` : '<strong>-</strong>'}</div></div>`; };
+  const aku_ = Profil.get();
+  data = data.map(r => r.id === uid && aku_ ? {...r, nama:aku_.nama, foto:aku_.mini} : r).filter(berlaku).sort((a, b) => b[kol] - a[kol]);
+  const podium = (n, warna) => { const r = data[n - 1]; return `<div class="ps-p p${n}"${r ? ` data-orang="${aman(r.nama || 'Pemain')}" data-uid="${aman(r.id)}"` : ''}><span>${n === 1 ? '👑' : ''}</span><div class="ps-foto">${r ? Profil.avatar(r.nama, r.foto, n === 1 ? 72 : 56) : Profil.avatar('-', '', 56)}<em>${n}</em></div><b class="ps-nm">${r ? aman(r.nama || 'Pemain') : '-'}</b><div class="ps-kotak">${r ? `<i style="background:${warna}">${n}</i><strong>${ribuan(r[kol])}</strong><small>poin</small>` : '<strong>-</strong>'}</div></div>`; };
   const dasar = +data[3]?.[kol] || 1;
   const api = r => r.terakhirMain === hariIni() || r.terakhirMain === tgl(geser(-1)) ? ` 🔥${+r.streak || 1}` : '';
   kotak.innerHTML = (online ? '' : '<small class="ps-info">Tidak tersambung ke database. Hanya skor di HP ini.</small>') + (!data.length
     ? '<p class="ps-info">Belum ada skor. Main dulu yuk!</p><button class="tk-besar" id="ps-main">▶ Main</button>'
     : `<div class="ps-podium">${podium(2, '#2563eb')}${podium(1, '#dc2626')}${podium(3, '#16a34a')}</div>` +
-      data.slice(3, 100).map((r, n) => `<div class="ps-baris"><span>${n + 4}</span><div><p><b class="ps-nm">${aman(r.nama || 'Pemain')}</b>${api(r)}</p><i style="width:${Math.min(100, r[kol] / dasar * 100)}%"></i></div><strong>${ribuan(r[kol])}</strong></div>`).join(''));
+      data.slice(3, 100).map((r, n) => `<div class="ps-baris" data-orang="${aman(r.nama || 'Pemain')}" data-uid="${aman(r.id)}"><span>${n + 4}</span>${Profil.avatar(r.nama, r.foto, 34)}<div><p><b class="ps-nm">${aman(r.nama || 'Pemain')}</b>${api(r)}</p><i style="width:${Math.min(100, r[kol] / dasar * 100)}%"></i></div><strong>${ribuan(r[kol])}</strong></div>`).join(''));
   if ($('ps-main')) klik('ps-main', () => siap('harian'));
   let urut = data.findIndex(r => r.id === uid) + 1;
   const ada = urut || (saya && berlaku(saya));
   const poin = ada ? +(urut ? data[urut - 1] : saya)[kol] : 0;
   urut ||= '100+';
   kamu.hidden = false;
-  kamu.innerHTML = ada ? `<em>${urut}</em><div><b>Kamu</b><small>${TAB[tab]}</small></div><strong>${ribuan(poin)}</strong><button id="ps-bagi" aria-label="Bagikan">⤴</button>` : '<div>Kamu belum ada di papan ini.</div>';
+  kamu.innerHTML = ada ? `<em>${urut}</em>${Profil.avatar(aku_?.nama, aku_?.mini, 34)}<div><b>Kamu</b><small>${TAB[tab]}</small></div><strong>${ribuan(poin)}</strong><button id="ps-bagi" aria-label="Bagikan">⤴</button>` : '<div>Kamu belum ada di papan ini.</div>';
   if (ada) klik('ps-bagi', () => {
     const t = `Aku peringkat ${urut} di Tebak Lagu (${TAB[tab]}) dengan ${ribuan(poin)} poin. ${location.href.split('#')[0]}#tebak`;
     const salin = () => navigator.clipboard?.writeText(t).then(() => $('ps-bagi').textContent = '✓').catch(() => {});
