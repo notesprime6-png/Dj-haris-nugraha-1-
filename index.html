@@ -577,6 +577,21 @@ function bukaPapan(){
   isi.querySelectorAll('[data-t]').forEach(b => b.onclick = () => isiPapan(b.dataset.t));
   isiPapan(tabKini);
 }
+const fotoProfil = {};
+async function segarkanFoto(baris, no){
+  const antri = baris.filter(r => r.id !== uid);
+  const satu = async () => {
+    for (let r; (r = antri.shift()) && no === giliran;) {
+      fotoProfil[r.id] ||= Profil.dok(r.id).then(d => batasWaktu(d.get())).then(s => s.exists ? s.data().foto || '' : null).catch(() => { delete fotoProfil[r.id]; return null; });
+      const foto = await fotoProfil[r.id];
+      if (foto === null || no !== giliran) continue;   // tidak ada data profil: biarkan yang sudah tampil
+      const el = [...$('ps-isi').querySelectorAll('[data-uid]')].find(x => x.dataset.uid === r.id);
+      const lama = el && (el.querySelector('.ps-foto')?.firstElementChild || el.children[1]);
+      if (lama) lama.outerHTML = Profil.avatar(r.nama, foto, parseInt(lama.style.width, 10));
+    }
+  };
+  await Promise.all([satu(), satu(), satu(), satu()]);
+}
 async function isiPapan(tab){
   tabKini = tab;
   const no = ++giliran, kotak = $('ps-isi'), kamu = $('ps-kamu'), kol = KOLOM[tab];
@@ -590,6 +605,9 @@ async function isiPapan(tab){
     const q = tab === 'hari' ? c.where('tanggal', '==', hariIni()) : tab === 'minggu' ? c.where('minggu', '==', senin()) : c.orderBy(kol, 'desc').limit(100);
     const [s, aku] = await batasWaktu(Promise.all([q.get(), c.doc(uid).get()]));
     data = s.docs.map(x => ({id:x.id, ...x.data()})); saya = aku.data();
+    // sekalian perbarui foto milik sendiri yang tersimpan di papan skor (poin tidak diubah)
+    const ku = Profil.get();
+    if (saya && ku && (saya.foto || '') !== (ku.mini || '')) c.doc(uid).update({foto:ku.mini || ''}).catch(() => {});
   } catch {
     online = false; saya = skorLokal(); data = [{id:uid, ...saya}];
   }
@@ -603,6 +621,7 @@ async function isiPapan(tab){
     ? '<p class="ps-info">Belum ada skor. Main dulu yuk!</p><button class="tk-besar" id="ps-main">▶ Main</button>'
     : `<div class="ps-podium">${podium(2, '#2563eb')}${podium(1, '#dc2626')}${podium(3, '#16a34a')}</div>` +
       data.slice(3, 100).map((r, n) => `<div class="ps-baris" data-orang="${aman(r.nama || 'Pemain')}" data-uid="${aman(r.id)}"><span>${n + 4}</span>${Profil.avatar(r.nama, r.foto, 34)}<div><p><b class="ps-nm">${aman(r.nama || 'Pemain')}</b>${api(r)}</p><i style="width:${Math.min(100, r[kol] / dasar * 100)}%"></i></div><strong>${ribuan(r[kol])}</strong></div>`).join(''));
+  if (online) segarkanFoto(data.slice(0, 100), no);
   if ($('ps-main')) klik('ps-main', () => siap('harian'));
   let urut = data.findIndex(r => r.id === uid) + 1;
   const ada = urut || (saya && berlaku(saya));
