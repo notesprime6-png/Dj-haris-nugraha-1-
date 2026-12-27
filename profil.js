@@ -44,19 +44,49 @@ const bannerKecil = blob => new Promise((ok, x) => {
   img.onerror = x; img.src = u;
 });
 const tandai = () => set('profil_ubah', Date.now());
+/* video banner (maks 3 MB) disimpan terpotong di koleksi "profil_video": <uid>_0, <uid>_1, ... */
+const lama = j => Promise.race([j, new Promise((_, x) => setTimeout(() => x(new Error('lama')), 60000))]);
+const bagian = (ref, uid, i) => ref.firestore.collection('profil_video').doc(uid + '_' + i);
+const base64 = blob => new Promise((ok, x) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = x; r.readAsDataURL(blob); });
+async function kirimVideo(ref, uid, blob){
+  const data = await base64(blob), v = +ambil('banner_v') || Date.now(), n = Math.ceil(data.length / 900000);
+  set('banner_v', v);
+  const s = await tunggu(ref.get()), ada = s.exists && s.data().video;
+  if (ada && ada.v === v) return ada;   // video ini sudah terkirim, tidak diulang
+  for (let i = 0; i < n; i++) await lama(bagian(ref, uid, i).set({d:data.slice(i * 900000, (i + 1) * 900000), v}));
+  return {n, v};
+}
+async function hapusVideo(ref, uid, video, dari = 0){
+  for (let i = dari; i < (video?.n || 0); i++) await tunggu(bagian(ref, uid, i).delete()).catch(() => {});
+}
+async function ambilVideo(uid, video){
+  const ref = await dok(uid);
+  const semua = await lama(Promise.all(Array.from({length:Math.min(video.n, 6)}, (_, i) => bagian(ref, uid, i).get())));
+  if (semua.some(s => !s.exists || s.data().v !== video.v)) return null;
+  const biner = atob(semua.map(s => s.data().d).join(''));
+  return new Blob([Uint8Array.from(biner, c => c.charCodeAt(0))], {type:'video/mp4'});
+}
 function kirim(){   // kirim kalau ada perubahan yang belum sampai; gagal = dicoba lagi di halaman berikutnya
   const jalan = antre.then(async () => {
     const p = baca(), versi = ambil('profil_ubah') || '1';
-    if (!p || ambil('profil_terkirim') === versi) return;
+    if (!p || ambil('profil_terkirim2') === versi) return;
     const isi = {nama:p.nama, bio:p.bio || '', foto:p.foto || '', gabung:p.gabung};
-    const b = await window.Profil.banner();
-    if (b && b.type !== 'video/mp4') isi.banner = await bannerKecil(b);   // MP4: tidak diupload, banner lama ikut terhapus
-    const ref = await dok(ambil('uid'));
+    const b = await window.Profil.banner(), uid = ambil('uid');
+    const ref = await dok(uid);
+    let gagalVideo = null;
+    if (b && b.type === 'video/mp4') {
+      if (b.size > 3 * 1024 * 1024) gagalVideo = Object.assign(new Error('besar'), {code:'video lebih dari 3 MB, pilih ulang yang lebih kecil'});
+      else try { isi.video = await kirimVideo(ref, uid, b); } catch (e) { gagalVideo = e; }
+    } else if (b) isi.banner = await bannerKecil(b);
+    let sebelum;
     await tunggu(ref.firestore.runTransaction(async t => {
       const s = await t.get(ref);
+      sebelum = s.exists && s.data().video;
       t.set(ref, {...isi, gabung:(s.exists && s.data().gabung) || isi.gabung});   // tanggal bergabung hanya sekali
     }));
-    set('profil_terkirim', versi);
+    if (gagalVideo) throw gagalVideo;   // profil lain tetap tersimpan, video dicoba lagi nanti
+    await hapusVideo(ref, uid, sebelum, isi.video ? isi.video.n : 0);
+    set('profil_terkirim2', versi);
   });
   antre = jalan.catch(e => console.warn('profil belum tersimpan online', e.code || e.message));
   return jalan;
@@ -67,6 +97,7 @@ window.Profil = {
   muat, kirim, dok,
   get: baca, avatar, simpanan,
   async banner(isi){   // tanpa argumen: baca; null: hapus; file: simpan. Gambar di localStorage, video di IndexedDB
+    if (isi) set('banner_v', Date.now());
     if (isi && isi.type !== 'video/mp4') {
       const data = await new Promise((ok, x) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = x; r.readAsDataURL(isi); });
       localStorage.setItem('banner', data);
@@ -94,9 +125,13 @@ window.Profil = {
   },
   async hapus(){
     await antre;
-    try { await tunggu((await dok(ambil('uid'))).delete()); }
+    try {
+      const uid = ambil('uid'), ref = await dok(uid), s = await tunggu(ref.get());
+      if (s.exists) await hapusVideo(ref, uid, s.data().video);
+      await tunggu(ref.delete());
+    }
     catch (e) { if (e.code !== 'permission-denied') throw e; }
-    await this.banner(null).catch(() => {}); ['profil', 'nama', 'keluar', 'profil_ubah', 'profil_terkirim', 'banner'].forEach(k => localStorage.removeItem(k)); location.replace('login.html'); },
+    await this.banner(null).catch(() => {}); ['profil', 'nama', 'keluar', 'profil_ubah', 'profil_terkirim', 'profil_terkirim2', 'banner', 'banner_v'].forEach(k => localStorage.removeItem(k)); location.replace('login.html'); },
   simpan(x){ x.gabung = x.gabung || simpanan()?.gabung || Date.now(); localStorage.setItem('profil', JSON.stringify(x)); localStorage.setItem('nama', x.nama); localStorage.removeItem('keluar'); tandai(); bolehKirim(); },
   keluar(){ localStorage.setItem('keluar', '1'); location.replace('login.html'); },   // data tetap disimpan
   cek(nama, umur){
@@ -148,6 +183,15 @@ async function popup(el){
     isi.querySelector('h2').textContent = d.nama; isi.querySelector('p').textContent = d.bio || '';
     if (d.gabung) isi.insertAdjacentHTML('beforeend', `<small>Bergabung ${new Date(+d.gabung).toLocaleDateString('id-ID', {month:'long', year:'numeric'})}</small>`);
     if (gambarSah(d.banner)) { const m = document.createElement('img'); m.alt = ''; m.src = d.banner; latar.querySelector('#pp-banner').append(m); }
+    else if (d.video?.n) {
+      const blob = await ambilVideo(el.dataset.uid, d.video).catch(() => null);
+      if (!blob || !latar.isConnected) return;
+      const m = document.createElement('video');
+      Object.assign(m, {muted:true, loop:true, autoplay:true, playsInline:true});
+      m.src = urlBanner = URL.createObjectURL(blob);
+      latar.querySelector('#pp-banner').append(m);
+      m.play().catch(() => {});
+    }
     return;
   }
   const f = await window.Profil.banner().catch(() => null);
