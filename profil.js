@@ -66,7 +66,23 @@ addEventListener('load', bolehKirim);
 window.Profil = {
   muat, kirim, dok,
   get: baca, avatar, simpanan,
-  banner(isi){      // tanpa argumen: baca; null: hapus; file: simpan (IndexedDB, muat video)
+  async banner(isi){   // tanpa argumen: baca; null: hapus; file: simpan. Gambar di localStorage, video di IndexedDB
+    if (isi && isi.type !== 'video/mp4') {
+      const data = await new Promise((ok, x) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = x; r.readAsDataURL(isi); });
+      localStorage.setItem('banner', data);
+      await this.bannerDB(null).catch(() => {});
+      tandai(); bolehKirim(); return;
+    }
+    if (isi === undefined) {
+      const data = ambil('banner');
+      if (!data) return this.bannerDB();
+      const [kepala, b64] = data.split(',');
+      return new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], {type:kepala.slice(5).split(';')[0]});
+    }
+    await this.bannerDB(isi);
+    localStorage.removeItem('banner');
+  },
+  bannerDB(isi){
     return new Promise((ok, gagal) => {
       const o = indexedDB.open('profil', 1);
       o.onupgradeneeded = () => o.result.createObjectStore('b');
@@ -80,7 +96,7 @@ window.Profil = {
     await antre;
     try { await tunggu((await dok(ambil('uid'))).delete()); }
     catch (e) { if (e.code !== 'permission-denied') throw e; }
-    await this.banner(null).catch(() => {}); ['profil', 'nama', 'keluar', 'profil_ubah', 'profil_terkirim'].forEach(k => localStorage.removeItem(k)); location.replace('login.html'); },
+    await this.banner(null).catch(() => {}); ['profil', 'nama', 'keluar', 'profil_ubah', 'profil_terkirim', 'banner'].forEach(k => localStorage.removeItem(k)); location.replace('login.html'); },
   simpan(x){ x.gabung = x.gabung || simpanan()?.gabung || Date.now(); localStorage.setItem('profil', JSON.stringify(x)); localStorage.setItem('nama', x.nama); localStorage.removeItem('keluar'); tandai(); bolehKirim(); },
   keluar(){ localStorage.setItem('keluar', '1'); location.replace('login.html'); },   // data tetap disimpan
   cek(nama, umur){
