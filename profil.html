@@ -18,7 +18,7 @@ button,.pil{font:700 15px Manrope,system-ui,sans-serif;color:#fff;cursor:pointer
 #d{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9500;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px}#d[hidden]{display:none}#d>div{border-radius:20px;background:#1a1e22;padding:20px;width:100%;max-width:320px;text-align:center}
 .berkas{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 #d input,#d textarea{width:100%;margin-top:12px;background:#0e1114;color:#fff;border:1px solid #444;border-radius:14px;padding:12px;font:16px system-ui}
-</style><script src="profil.js?v=3"></script></head><body>
+</style><script src="profil.js?v=4"></script></head><body>
 <div id="banner"><i></i></div>
 <header><a href="index.html" aria-label="Kembali">‹</a>Profil</header>
 <main>
@@ -35,6 +35,7 @@ button,.pil{font:700 15px Manrope,system-ui,sans-serif;color:#fff;cursor:pointer
     <button id="keluar" class="merah"><i>⎋</i>Keluar</button>
     <button id="hapus" class="merah"><i>🗑</i>Hapus akun</button>
   </div>
+<p style="margin-top:18px;color:#666;font-size:11px">Profil versi 4</p>
 </main>
 <div id="d" hidden role="dialog" aria-modal="true"><div></div></div>
 <script>
@@ -58,13 +59,25 @@ function tanya(html, teksOk, ok){
   $('d').hidden = false;
 }
 const lapor = t => $('pesan').textContent = t;
+const tandaPilih = v => { try { v ? sessionStorage.setItem('memilih', v) : sessionStorage.removeItem('memilih'); } catch {} };
+try { if (sessionStorage.getItem('memilih')) lapor('Halaman dimuat ulang saat galeri terbuka, jadi gambar tidak sampai. Tutup aplikasi lain lalu coba lagi.'); } catch {}
+tandaPilih('');
+['file', 'fbanner'].forEach(id => $(id).addEventListener('click', () => tandaPilih(id)));
+addEventListener('pagehide', e => { if (e.persisted) tandaPilih(''); });
+document.querySelector('header a').addEventListener('click', () => tandaPilih(''));
+document.addEventListener('click', e => { if (e.target.closest('#nav,#ubah,#ubio,#keluar,#hapus')) tandaPilih(''); }, true);
+const batasi = j => Promise.race([j, new Promise((_, x) => setTimeout(() => x(new Error('terlalu lama')), 20000))]);
+window.addEventListener('error', e => lapor('Error: ' + e.message));
+$('lihat').onclick = () => $('file').click();   // ketuk foto juga bisa ganti foto
 gambar(); banner();
-addEventListener('load', () => Profil.kirim().catch(e => lapor('Profil belum tersimpan online (' + (e.code || 'cek internet') + ').')));
+addEventListener('load', () => Profil.kirim().catch(e => $('pesan').textContent || lapor('Profil belum tersimpan online (' + (e.code || 'cek internet') + ').')));
 $('file').onchange = async () => { const f = $('file').files[0];
-  if (!f) return;
-  try { const baru = {...p, ...await Profil.foto(f)}; Profil.simpan(baru); p = baru; gambar(); lapor('');
+  tandaPilih('');
+  if (!f) return lapor('Tidak ada gambar yang diterima dari galeri.');
+  lapor('Memproses foto...');
+  try { const baru = {...p, ...await batasi(Profil.foto(f))}; Profil.simpan(baru); p = baru; gambar(); lapor('Foto tersimpan ✓');
     const kecil = document.querySelector('#nav a:last-child img, #nav a:last-child span'); if (kecil) kecil.outerHTML = Profil.avatar(p.nama, p.mini, 24);
-  } catch { lapor('Foto gagal disimpan. Coba foto JPG/PNG lain, atau buka website di Chrome.'); }
+  } catch (err) { lapor(`Foto gagal (${err?.name || err?.type || 'gambar tidak terbaca'}: ${err?.message || f.type}).`); }
   $('file').value = ''; };
 $('ubah').onclick = () => {
   tanya('<h3>Ubah nama</h3><input id="nm" maxlength="20">', 'Simpan', () => { const n = $('nm').value.trim(); if (!n) return false; p = {...p, nama:n}; Profil.simpan(p); gambar(); });
@@ -91,15 +104,17 @@ const kecilkanBanner = f => new Promise((ok, gagal) => {
 $('ubanner').onclick = () => $('fbanner').click();
 $('fbanner').onchange = async () => {
   const f = $('fbanner').files[0]; $('fbanner').value = '';
-  if (!f) return;
+  tandaPilih('');
+  if (!f) return lapor('Tidak ada gambar yang diterima dari galeri.');
+  lapor('Memproses banner...');
   const video = f.type === 'video/mp4';
   if (!video && !['image/png', 'image/jpeg'].includes(f.type)) return lapor('Pilih file PNG, JPG, atau MP4 ya.');
   if (f.size > (video ? 8 : 10) * 1024 * 1024) return lapor(`File-nya kegedean. Maksimal ${video ? 8 : 10} MB ya.`);
   try {
     if (video && await durasi(f) > 10.1) return lapor('Video kepanjangan, maksimal 10 detik ya.');
-    await Profil.banner(video ? f : await kecilkanBanner(f));
-    lapor(''); banner();
-  } catch { lapor('File tidak bisa dibuka atau disimpan. Coba file lain.'); }
+    await Profil.banner(video ? f : await batasi(kecilkanBanner(f)));
+    lapor('Banner tersimpan ✓'); banner();
+  } catch (err) { lapor(`Banner gagal (${err?.name || err?.type || 'file tidak terbaca'}: ${err?.message || f.type}).`); }
 };
 $('keluar').onclick = () => Profil.keluar();
 $('hapus').onclick = () => tanya('<h3>Yakin hapus akun?</h3><p>Profil di HP ini dan profil online akan dihapus.</p>', 'Hapus', () => { lapor('Menghapus...'); Profil.hapus().catch(() => lapor('Gagal menghapus. Cek internet lalu coba lagi.')); });
