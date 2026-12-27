@@ -26,6 +26,9 @@ button,.pil{font:700 15px Manrope,system-ui,sans-serif;color:#fff;cursor:pointer
   <label class="pil">Ubah foto<input id="file" class="berkas" type="file" accept="image/*"></label>
   <input id="fbanner" type="file" accept="image/png,image/jpeg,video/mp4" class="berkas" tabindex="-1">
   <p id="pesan" role="alert"></p>
+  <p style="font-size:12px;color:#9aa0a8;margin-top:8px">Gambar tidak berubah? Pilih lewat File:</p>
+  <label class="pil">Foto lewat File<input id="file2" class="berkas" type="file"></label>
+  <label class="pil">Banner lewat File<input id="fbanner2" class="berkas" type="file"></label>
   <div class="kartu">
     <button id="ubah"><i>✎</i>Ubah nama<b>›</b></button>
     <button id="ubanner"><i>🖼</i>Ubah banner<b>›</b></button>
@@ -35,7 +38,7 @@ button,.pil{font:700 15px Manrope,system-ui,sans-serif;color:#fff;cursor:pointer
     <button id="keluar" class="merah"><i>⎋</i>Keluar</button>
     <button id="hapus" class="merah"><i>🗑</i>Hapus akun</button>
   </div>
-<p style="margin-top:18px;color:#666;font-size:11px">Profil versi 4</p>
+<p style="margin-top:18px;color:#666;font-size:11px">Profil versi 5</p>
 </main>
 <div id="d" hidden role="dialog" aria-modal="true"><div></div></div>
 <script>
@@ -71,14 +74,15 @@ window.addEventListener('error', e => lapor('Error: ' + e.message));
 $('lihat').onclick = () => $('file').click();   // ketuk foto juga bisa ganti foto
 gambar(); banner();
 addEventListener('load', () => Profil.kirim().catch(e => $('pesan').textContent || lapor('Profil belum tersimpan online (' + (e.code || 'cek internet') + ').')));
-$('file').onchange = async () => { const f = $('file').files[0];
+const olahFoto = async input => {
+  const f = input.files[0]; input.value = '';
+  if (!f) return;
   tandaPilih('');
-  if (!f) return lapor('Tidak ada gambar yang diterima dari galeri.');
   lapor('Memproses foto...');
   try { const baru = {...p, ...await batasi(Profil.foto(f))}; Profil.simpan(baru); p = baru; gambar(); lapor('Foto tersimpan ✓');
     const kecil = document.querySelector('#nav a:last-child img, #nav a:last-child span'); if (kecil) kecil.outerHTML = Profil.avatar(p.nama, p.mini, 24);
   } catch (err) { lapor(`Foto gagal (${err?.name || err?.type || 'gambar tidak terbaca'}: ${err?.message || f.type}).`); }
-  $('file').value = ''; };
+};
 $('ubah').onclick = () => {
   tanya('<h3>Ubah nama</h3><input id="nm" maxlength="20">', 'Simpan', () => { const n = $('nm').value.trim(); if (!n) return false; p = {...p, nama:n}; Profil.simpan(p); gambar(); });
   $('nm').value = p.nama;
@@ -102,10 +106,10 @@ const kecilkanBanner = f => new Promise((ok, gagal) => {
   img.onerror = gagal; img.src = u;
 });
 $('ubanner').onclick = () => $('fbanner').click();
-$('fbanner').onchange = async () => {
-  const f = $('fbanner').files[0]; $('fbanner').value = '';
+const olahBanner = async input => {
+  const f = input.files[0]; input.value = '';
+  if (!f) return;
   tandaPilih('');
-  if (!f) return lapor('Tidak ada gambar yang diterima dari galeri.');
   lapor('Memproses banner...');
   const video = f.type === 'video/mp4';
   if (!video && !['image/png', 'image/jpeg'].includes(f.type)) return lapor('Pilih file PNG, JPG, atau MP4 ya.');
@@ -118,4 +122,21 @@ $('fbanner').onchange = async () => {
 };
 $('keluar').onclick = () => Profil.keluar();
 $('hapus').onclick = () => tanya('<h3>Yakin hapus akun?</h3><p>Profil di HP ini dan profil online akan dihapus.</p>', 'Hapus', () => { lapor('Menghapus...'); Profil.hapus().catch(() => lapor('Gagal menghapus. Cek internet lalu coba lagi.')); });
+const semua = {file:olahFoto, file2:olahFoto, fbanner:olahBanner, fbanner2:olahBanner};
+const kosong = 'Galeri tertutup, tapi tidak ada gambar yang sampai. Coba tombol "lewat File" di bawah.';
+let menunggu = null;
+for (const [id, olah] of Object.entries(semua)) {
+  const input = $(id);
+  input.addEventListener('click', () => { menunggu = input; lapor(''); });
+  input.onchange = input.oninput = () => { menunggu = null; olah(input); };
+  input.addEventListener('cancel', () => { menunggu = null; tandaPilih(''); lapor(kosong); });
+}
+// sebagian browser HP tidak mengirim event setelah galeri ditutup: periksa sendiri saat halaman aktif lagi
+const cekLagi = () => setTimeout(() => {
+  if (!menunggu || document.visibilityState !== 'visible') return;
+  const input = menunggu; menunggu = null; tandaPilih('');
+  input.files.length ? semua[input.id](input) : lapor(kosong);
+}, 2500);
+addEventListener('focus', cekLagi);
+document.addEventListener('visibilitychange', cekLagi);
 </script></body></html>
