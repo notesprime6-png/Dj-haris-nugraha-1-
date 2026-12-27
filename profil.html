@@ -18,7 +18,7 @@ button,.pil{font:700 15px Manrope,system-ui,sans-serif;color:#fff;cursor:pointer
 #d{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9500;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px}#d[hidden]{display:none}#d>div{border-radius:20px;background:#1a1e22;padding:20px;width:100%;max-width:320px;text-align:center}
 .berkas{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 #d input,#d textarea{width:100%;margin-top:12px;background:#0e1114;color:#fff;border:1px solid #444;border-radius:14px;padding:12px;font:16px system-ui}
-</style><script src="profil.js?v=4"></script></head><body>
+</style><script src="profil.js?v=6"></script></head><body>
 <div id="banner"><i></i></div>
 <header><a href="index.html" aria-label="Kembali">‹</a>Profil</header>
 <main>
@@ -38,7 +38,7 @@ button,.pil{font:700 15px Manrope,system-ui,sans-serif;color:#fff;cursor:pointer
     <button id="keluar" class="merah"><i>⎋</i>Keluar</button>
     <button id="hapus" class="merah"><i>🗑</i>Hapus akun</button>
   </div>
-<p style="margin-top:18px;color:#666;font-size:11px">Profil versi 5</p>
+<p style="margin-top:18px;color:#666;font-size:11px">Profil versi 6</p>
 </main>
 <div id="d" hidden role="dialog" aria-modal="true"><div></div></div>
 <script>
@@ -113,11 +113,12 @@ const olahBanner = async input => {
   lapor('Memproses banner...');
   const video = f.type === 'video/mp4';
   if (!video && !['image/png', 'image/jpeg'].includes(f.type)) return lapor('Pilih file PNG, JPG, atau MP4 ya.');
-  if (f.size > (video ? 8 : 10) * 1024 * 1024) return lapor(`File-nya kegedean. Maksimal ${video ? 8 : 10} MB ya.`);
+  if (f.size > (video ? 3 : 10) * 1024 * 1024) return lapor(video ? `Video kegedean (${(f.size / 1048576).toFixed(1)} MB). Maksimal 3 MB ya, potong atau kompres dulu.` : 'File-nya kegedean. Maksimal 10 MB ya.');
   try {
     if (video && await durasi(f) > 10.1) return lapor('Video kepanjangan, maksimal 10 detik ya.');
     await Profil.banner(video ? f : await batasi(kecilkanBanner(f)));
-    lapor('Banner tersimpan ✓'); banner();
+    banner(); lapor('Banner tersimpan ✓ Mengirim supaya bisa dilihat orang lain...');
+    Profil.kirim().then(() => lapor('Banner tersimpan dan terkirim ✓'), e => lapor('Banner tersimpan di HP ini, tapi belum terkirim (' + (e.code || 'cek internet') + ').'));
   } catch (err) { lapor(`Banner gagal (${err?.name || err?.type || 'file tidak terbaca'}: ${err?.message || f.type}).`); }
 };
 $('keluar').onclick = () => Profil.keluar();
