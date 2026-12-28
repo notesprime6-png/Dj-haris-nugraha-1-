@@ -246,11 +246,15 @@ addEventListener('DOMContentLoaded', () => {
   #sorot{position:absolute;top:5px;bottom:5px;left:5px;right:50%;border-radius:99px;pointer-events:none;
     background:linear-gradient(180deg,#ffffff4d,#ffffff1a 55%,#ffffff33);box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 2px #fff5,inset 0 0 10px #ffffff26,0 2px 8px #0006;
     transition:left .3s cubic-bezier(.3,1.35,.5,1),right .3s cubic-bezier(.3,1.35,.5,1),transform .2s}
+  /* tint kuning tipis pada kaca; bentuk, posisi, dan ukuran tetap */
+  #nav{background:linear-gradient(rgba(255,230,0,.12),rgba(255,230,0,.12)),linear-gradient(180deg,#ffffff1f,#ffffff08 45%,#00000030),#16181c99;border-color:rgba(255,230,0,.35)}
+  #nav a.aktif{color:#FFE600;text-shadow:0 0 8px rgba(255,230,0,.6)}#nav a.aktif>svg,#nav a.aktif>img,#nav a.aktif>span{filter:drop-shadow(0 0 5px rgba(255,230,0,.65))}
   #nav{-webkit-touch-callout:none}#nav a>*{transition:transform .2s cubic-bezier(.3,1.6,.5,1)}#nav a.kena>*{transform:scale(1.25)}
   #sorot.cair{transform:scale(1.14,1.42);z-index:2;background:radial-gradient(ellipse at center,#ffffff05 45%,#ffffff38 100%);box-shadow:inset 0 0 0 1px #fffc,inset 6px 0 10px #ffffff70,inset -6px 0 10px #ffffff70,0 6px 18px #000a}
   </style><nav id="nav"><span id="sorot" style="left:${kiri(aktif)};right:${kanan(aktif)}"></span>
   <a href="index.html">${rumah}Beranda</a><a href="kotak.html"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H10l-6 4z"/></svg>Kotak Masuk<b id="lencana" hidden style="position:absolute;top:2px;left:58%;min-width:17px;border-radius:99px;background:#ff3b30;font-size:10px;line-height:17px"></b></a><a href="profil.html">${avatar(p.nama, p.mini, 24)}Profil</a></nav>`);
   const nav = document.getElementById('nav'), sorot = document.getElementById('sorot'), tab = [...nav.querySelectorAll('a')];
+  tab[aktif].classList.add('aktif');
   const taruh = n => { sorot.style.left = kiri(n); sorot.style.right = kanan(n); };
   const pergi = n => {
     if (n === aktif) { taruh(n); return scrollTo({top:0, behavior:'smooth'}); }
