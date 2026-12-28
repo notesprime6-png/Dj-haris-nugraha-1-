@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Kotak Masuk</title>
+<style>*{box-sizing:border-box;margin:0}body{background:#000;color:#fff;font:500 15px Manrope,system-ui,sans-serif}main{max-width:520px;margin:auto;padding:16px}
+header{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#000;padding:10px 0}h1{flex:1;text-align:center;font-size:18px;overflow-wrap:anywhere}
+button{background:#222;color:#fff;border:0;border-radius:99px;padding:10px 16px;font-weight:700}.pilih{background:#FFE600;color:#000}.dua{display:flex;gap:8px}.dua button{flex:1}
+.baris{display:flex;gap:12px;align-items:center;padding:12px 0;width:100%;background:none;border-radius:0;text-align:left;color:#fff;text-decoration:none}.baris div{flex:1;min-width:0}.baris p{color:#999;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+i{width:10px;height:10px;border-radius:50%;background:#ff3b30}.info{color:#999;text-align:center;padding:30px 10px}
+#isi{display:flex;flex-direction:column}.b{align-self:flex-start;max-width:80%;background:#1f2023;border-radius:18px;padding:9px 13px;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}.b.aku{align-self:flex-end;background:#FFE600;color:#000}
+form{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:auto;display:flex;gap:8px;padding:10px;background:#000}input{flex:1;min-width:0;background:#111;color:#fff;border:1px solid #444;border-radius:99px;padding:12px 16px;font-size:16px}
+body.obrolan #nav{display:none}body.obrolan main{padding-bottom:80px}[hidden]{display:none!important}</style><script src="profil.js"></script></head><body><main id="app"></main>
+<script>
+const $ = id => document.getElementById(id), app = $('app'), saya = Profil.get();
+const uid = localStorage.getItem('uid'), aman = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))), dari64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const diblokir = () => JSON.parse(localStorage.getItem('blokir') || '[]');
+const idObrolan = lain => [uid, lain].sort().join('_');
+let db, berhenti;
+async function rahasia(lain){   // kunci bersama: hanya dua HP ini yang bisa membuatnya
+  const s = await db.collection('kunci').doc(lain).get();
+  if (!s.exists) return null;
+  const punya = JSON.parse(localStorage.getItem('dmKunci')), kurva = {name:'ECDH', namedCurve:'P-256'};
+  const priv = await crypto.subtle.importKey('jwk', punya.priv, kurva, false, ['deriveKey']), pub = await crypto.subtle.importKey('jwk', JSON.parse(s.data().k), kurva, false, []);
+  return crypto.subtle.deriveKey({name:'ECDH', public:pub}, priv, {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']);
+}
+const sandikan = async (k, t) => { const iv = crypto.getRandomValues(new Uint8Array(12)); return {iv:b64(iv), c:b64(await crypto.subtle.encrypt({name:'AES-GCM', iv}, k, new TextEncoder().encode(t)))}; };
+const bukaSandi = async (k, m) => { try { return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:dari64(m.iv)}, k, dari64(m.c))); } catch { return 'Pesan tidak bisa dibuka'; } };
+const foto = async u => (await db.collection('profil').doc(u).get().catch(() => null))?.data()?.foto;
+
+function daftar(tab = 'pesan'){
+  berhenti?.(); document.body.classList.remove('obrolan');
+  app.innerHTML = `<header><h1>Kotak Masuk</h1></header><div class="dua"><button id="tp">Pesan</button><button id="tn">Notifikasi</button></div><div id="list"><p class="info">Memuat...</p></div>`;
+  $('t' + tab[0]).className = 'pilih'; $('tp').onclick = () => daftar(); $('tn').onclick = () => daftar('notif');
+  const list = $('list'), gagal = e => list.innerHTML = `<p class="info">Gagal memuat (${aman(e.code || 'cek internet')}).</p>`;
+  if (tab === 'notif') {   // undangan room terbaru dari Chat Room
+    berhenti = db.collection('pesan').orderBy('waktu', 'desc').limit(50).onSnapshot(s => {
+      const u = s.docs.map(x => x.data().undangan).filter(Boolean);
+      list.innerHTML = u.map(x => `<a class="baris" href="${x.jenis === 'mabar' ? 'mabar' : 'dengar'}.html?gabung=${encodeURIComponent(x.rid)}"><div><b>${aman(x.host)} mengundang</b><p>${x.jenis === 'mabar' ? 'Main bareng' : 'Dengar Bersama'} • ${aman(x.nama)}</p></div><button>Gabung</button></a>`).join('') || '<p class="info">Belum ada notifikasi.</p>';
+    }, gagal);
+    return;
+  }
+  berhenti = db.collection('dm').where('orang', 'array-contains', uid).onSnapshot(async s => {
+    const semua = s.docs.map(x => x.data()).sort((a, b) => b.akhir.waktu - a.akhir.waktu);
+    const baris = await Promise.all(semua.map(async d => {
+      const lain = d.orang.find(x => x !== uid);
+      if (diblokir().includes(lain)) return null;
+      const k = await rahasia(lain).catch(() => null), teks = k ? await bukaSandi(k, d.akhir) : '';
+      const el = document.createElement('button'); el.className = 'baris';
+      el.innerHTML = `${Profil.avatar(d.nama?.[lain], await foto(lain), 48)}<div><b>${aman(d.nama?.[lain] || 'Teman')}</b><p>${d.akhir.dari === uid ? 'Kamu: ' : ''}${aman(teks)}</p></div>${d.akhir.dari !== uid && d.akhir.waktu > (d.baca?.[uid] || 0) ? '<i></i>' : ''}`;
+      el.onclick = () => obrolan(lain, d.nama?.[lain] || 'Teman');
+      return el; }));
+    list.replaceChildren(...baris.filter(Boolean));
+    if (!list.children.length) list.innerHTML = '<p class="info">Belum ada pesan.<br>Ketuk foto atau nama teman di Chat Room, lalu pilih “Kirim pesan”.</p>';
+  }, gagal);
+}
+async function obrolan(lain, nama){
+  berhenti?.(); document.body.classList.add('obrolan');
+  app.innerHTML = `<header><button id="bk" aria-label="Kembali">‹</button><h1>${aman(nama)}</h1><button id="bl"></button></header><div id="isi"><p class="info">Memuat...</p></div><form id="f" hidden><input id="teks" maxlength="300" placeholder="Tulis pesan" autocomplete="off"><button class="pilih">Kirim</button></form>`;
+  $('bk').onclick = () => daftar();
+  const tombol = () => $('bl').textContent = diblokir().includes(lain) ? 'Buka blokir' : 'Blokir';
+  $('bl').onclick = () => { const b = diblokir(); localStorage.setItem('blokir', JSON.stringify(b.includes(lain) ? b.filter(x => x !== lain) : [...b, lain])); obrolan(lain, nama); };
+  tombol();
+  if (diblokir().includes(lain)) return $('isi').innerHTML = '<p class="info">Kamu memblokir orang ini.</p>';
+  try {
+    const k = await rahasia(lain);
+    if (!k) return $('isi').innerHTML = '<p class="info">Temanmu belum membuka website versi baru, jadi belum bisa menerima pesan.</p>';
+    const ref = db.collection('dm').doc(idObrolan(lain));
+    $('f').hidden = false;
+    berhenti = ref.collection('pesan').orderBy('waktu').limitToLast(100).onSnapshot(async s => {
+      const isi = await Promise.all(s.docs.map(async x => { const m = x.data(), el = document.createElement('div'); el.className = 'b' + (m.dari === uid ? ' aku' : ''); el.textContent = await bukaSandi(k, m); return el; }));
+      if (!$('isi')) return;
+      $('isi').replaceChildren(...isi); scrollTo(0, document.body.scrollHeight);
+      if (isi.length) ref.set({baca:{[uid]:Date.now()}}, {merge:true}).catch(() => {});
+    });
+    $('f').onsubmit = async e => {
+      e.preventDefault(); const t = $('teks').value.trim(); if (!t) return; $('teks').value = '';
+      try { const m = {dari:uid, waktu:Date.now(), ...await sandikan(k, t)};
+        await ref.set({orang:[uid, lain].sort(), nama:{[uid]:saya.nama, [lain]:nama}, akhir:m}, {merge:true});
+        await ref.collection('pesan').add(m);
+      } catch (err) { $('teks').value = t; alert('Pesan gagal terkirim (' + (err.code || 'cek internet') + ').'); }
+    };
+  } catch (e) { $('isi').innerHTML = `<p class="info">Gagal membuka obrolan (${aman(e.code || 'cek internet')}).</p>`; }
+}
+(async () => {
+  if (!saya) return;
+  try {
+    db = (await Profil.dok(uid)).firestore;
+    await Profil.siapkanKunci().catch(() => {});
+    const q = new URLSearchParams(location.search), ke = q.get('ke');
+    history.replaceState(null, '', location.pathname);
+    ke && ke !== uid ? obrolan(ke, q.get('nama') || 'Teman') : daftar();
+  } catch { app.innerHTML = '<p class="info">Tidak bisa tersambung. Cek internet lalu muat ulang.</p>'; }
+})();
+</script></body></html>
