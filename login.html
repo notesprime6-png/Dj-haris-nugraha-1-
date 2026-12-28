@@ -19,7 +19,7 @@ button,.tombol{background:#FFE600;color:#000;border:0;border-radius:99px;padding
 <script>
 const $ = id => document.getElementById(id);
 const next = new URLSearchParams(location.search).get('next') || '';
-const tujuan = /^(index|chat|dengar|mabar|profil)\.html([?#].*)?$/.test(next) ? next : 'index.html';
+const tujuan = /^(index|chat|dengar|mabar|profil|kotak)\.html([?#].*)?$/.test(next) ? next : 'index.html';
 if (Profil.get()) location.replace(tujuan);
 const lama = Profil.simpanan() || {};
 let gambar = {foto:lama.foto, mini:lama.mini};
