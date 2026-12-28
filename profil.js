@@ -94,10 +94,23 @@ function kirim(){   // kirim kalau ada perubahan yang belum sampai; gagal = dico
   antre = jalan.catch(e => console.warn('profil belum tersimpan online', e.code || e.message));
   return jalan;
 }
+// kunci enkripsi chat pribadi: yang rahasia tetap di HP, yang publik diunggah sekali
+async function siapkanKunci(){
+  if (!baca() || !window.crypto?.subtle) return;
+  let k = JSON.parse(ambil('dmKunci') || 'null');
+  if (!k) { const pasang = await crypto.subtle.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveKey']);
+    k = {pub:await crypto.subtle.exportKey('jwk', pasang.publicKey), priv:await crypto.subtle.exportKey('jwk', pasang.privateKey)};
+    set('dmKunci', JSON.stringify(k)); }
+  if (ambil('kunciTerkirim') === '1') return;
+  const db = (await dok(ambil('uid'))).firestore;
+  await tunggu(db.collection('kunci').doc(ambil('uid')).set({k:JSON.stringify(k.pub)}));
+  set('kunciTerkirim', '1');
+}
+addEventListener('load', () => siapkanKunci().catch(() => {}));
 const bolehKirim = () => { if (document.readyState === 'complete') kirim().catch(() => {}); };
 addEventListener('load', bolehKirim);
 window.Profil = {
-  muat, kirim, dok,
+  muat, kirim, dok, siapkanKunci,
   get: baca, avatar, simpanan,
   async banner(isi){   // tanpa argumen: baca; null: hapus; file: simpan. Gambar di localStorage, video di IndexedDB
     if (isi) set('banner_v', Date.now());
@@ -174,9 +187,15 @@ async function popup(el){
   const tutup = () => { latar.remove(); URL.revokeObjectURL(urlBanner); };
   latar.onclick = e => { if (e.target === latar) tutup(); };
   let awal = null, turun = 0;
-  kartu.onpointerdown = e => { awal = e.clientY; turun = 0; kartu.setPointerCapture(e.pointerId); kartu.style.transition = 'none'; };
+  kartu.onpointerdown = e => { if (e.target.closest('button')) return; awal = e.clientY; turun = 0; kartu.setPointerCapture(e.pointerId); kartu.style.transition = 'none'; };
   kartu.onpointermove = e => { if (awal === null) return; turun = Math.max(0, e.clientY - awal); kartu.style.transform = `translateY(${turun}px)`; };
   kartu.onpointerup = kartu.onpointercancel = () => { awal = null; kartu.style.transition = ''; if (turun > 80) tutup(); else kartu.style.transform = ''; };
+  if (!aku && el.dataset.uid) {
+    const t = document.createElement('button'); t.textContent = 'Kirim pesan';
+    t.style.cssText = 'margin-top:10px;border:0;border-radius:99px;padding:11px 24px;background:#FFE600;color:#000;font-weight:800';
+    t.onclick = () => location.href = 'kotak.html?ke=' + encodeURIComponent(el.dataset.uid) + '&nama=' + encodeURIComponent(el.dataset.orang);
+    latar.querySelector('#pp-isi').append(t);
+  }
   if (!aku) {
     if (!el.dataset.uid) return;   // data lama tanpa id: cukup nama dan foto
     const s = await tunggu(dok(el.dataset.uid).then(r => r.get())).catch(() => null);
@@ -212,9 +231,11 @@ addEventListener('click', e => {
 if (halaman === 'login.html') return;
 if (!p) return location.replace('login.html?next=' + encodeURIComponent(halaman + location.search + location.hash));
 try { localStorage.setItem('nama', p.nama); } catch {}
-if (!['index.html', 'profil.html'].includes(halaman)) return;
+const HAL = ['index.html', 'kotak.html', 'profil.html'];
+if (!HAL.includes(halaman)) return;
 addEventListener('DOMContentLoaded', () => {
-  const aktif = halaman === 'profil.html' ? 1 : 0;
+  const aktif = HAL.indexOf(halaman);
+  const kiri = n => `calc(5px + (100% - 10px) * ${n} / 3)`, kanan = n => kiri(2 - n);
   const rumah = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>';
   document.body.insertAdjacentHTML('beforeend', `<style>
   body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
@@ -227,26 +248,27 @@ addEventListener('DOMContentLoaded', () => {
     transition:left .3s cubic-bezier(.3,1.35,.5,1),right .3s cubic-bezier(.3,1.35,.5,1),transform .2s}
   #nav{-webkit-touch-callout:none}#nav a>*{transition:transform .2s cubic-bezier(.3,1.6,.5,1)}#nav a.kena>*{transform:scale(1.25)}
   #sorot.cair{transform:scale(1.14,1.42);z-index:2;background:radial-gradient(ellipse at center,#ffffff05 45%,#ffffff38 100%);box-shadow:inset 0 0 0 1px #fffc,inset 6px 0 10px #ffffff70,inset -6px 0 10px #ffffff70,0 6px 18px #000a}
-  </style><nav id="nav"><span id="sorot" style="left:${aktif ? '50%' : '5px'};right:${aktif ? '5px' : '50%'}"></span>
-  <a href="index.html">${rumah}Beranda</a><a href="profil.html">${avatar(p.nama, p.mini, 24)}Profil</a></nav>`);
+  </style><nav id="nav"><span id="sorot" style="left:${kiri(aktif)};right:${kanan(aktif)}"></span>
+  <a href="index.html">${rumah}Beranda</a><a href="kotak.html"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H10l-6 4z"/></svg>Kotak Masuk<b id="lencana" hidden style="position:absolute;top:2px;left:58%;min-width:17px;border-radius:99px;background:#ff3b30;font-size:10px;line-height:17px"></b></a><a href="profil.html">${avatar(p.nama, p.mini, 24)}Profil</a></nav>`);
   const nav = document.getElementById('nav'), sorot = document.getElementById('sorot'), tab = [...nav.querySelectorAll('a')];
-  const taruh = n => { sorot.style.left = n ? '50%' : '5px'; sorot.style.right = n ? '5px' : '50%'; };
+  const taruh = n => { sorot.style.left = kiri(n); sorot.style.right = kanan(n); };
   const pergi = n => {
     if (n === aktif) { taruh(n); return scrollTo({top:0, behavior:'smooth'}); }
     // efek cairan: sisi depan melaju dulu, sisi belakang menyusul, jadi sorotan melar lalu mengerut
-    sorot.style.transition = n ? 'right .28s ease-out,left .5s cubic-bezier(.5,0,.3,1.4),transform .2s' : 'left .28s ease-out,right .5s cubic-bezier(.5,0,.3,1.4),transform .2s';
+    sorot.style.transition = n > aktif ? 'right .28s ease-out,left .5s cubic-bezier(.5,0,.3,1.4),transform .2s' : 'left .28s ease-out,right .5s cubic-bezier(.5,0,.3,1.4),transform .2s';
     sorot.classList.add('cair'); taruh(n);
     setTimeout(() => sorot.classList.remove('cair'), 360);
     setTimeout(() => location.href = tab[n].getAttribute('href'), 520);
   };
   // gaya iOS: sentuh = gelembung mengembang di bawah jari, geser = mengikuti, lepas = menempel ke tombol terdekat
   let pegang = false, lalu = 0;
+  const dekat = e => { const r = nav.getBoundingClientRect(); return Math.max(0, Math.min(2, Math.floor((e.clientX - r.left - 5) / ((r.width - 10) / 3)))); };
   const ikuti = e => {
-    const r = nav.getBoundingClientRect(), lebar = r.width / 2 - 5, x = Math.max(5, Math.min(r.width - 5 - lebar, e.clientX - r.left - lebar / 2));
+    const r = nav.getBoundingClientRect(), lebar = (r.width - 10) / 3, x = Math.max(5, Math.min(r.width - 5 - lebar, e.clientX - r.left - lebar / 2));
     const laju = Math.min(.18, Math.abs(e.clientX - lalu) / 90); lalu = e.clientX;
     sorot.style.left = x + 'px'; sorot.style.right = (r.width - 2 - x - lebar) + 'px';
     sorot.style.transform = `scale(${1.14 + laju},${1.42 - laju})`;   // makin cepat digeser, makin gepeng memanjang
-    tab.forEach((a, n) => a.classList.toggle('kena', (e.clientX - r.left > r.width / 2) === !!n));
+    tab.forEach((a, n) => a.classList.toggle('kena', n === dekat(e)));
   };
   const lepas = () => { pegang = false; sorot.classList.remove('cair'); sorot.style.transition = sorot.style.transform = ''; tab.forEach(a => a.classList.remove('kena')); };
   nav.onpointerdown = e => {
@@ -256,12 +278,17 @@ addEventListener('DOMContentLoaded', () => {
   nav.onpointermove = e => { if (pegang) { sorot.style.transition = 'transform .15s'; ikuti(e); } };
   nav.onpointerup = e => {
     if (!pegang) return;
-    const r = nav.getBoundingClientRect(), n = e.clientX - r.left > r.width / 2 ? 1 : 0;
+    const n = dekat(e);
     lepas(); pergi(n);
   };
   nav.onpointercancel = () => { if (pegang) { lepas(); taruh(aktif); } };
   nav.oncontextmenu = e => e.preventDefault();
   tab.forEach((a, n) => a.onclick = e => { e.preventDefault(); if (!e.detail) pergi(n); });   // !detail: dari keyboard
+  // angka pesan belum dibaca
+  const aku_ = ambil('uid');
+  if (halaman !== 'kotak.html') dok(aku_).then(r => r.firestore.collection('dm').where('orang', 'array-contains', aku_).get()).then(s => {
+    let n = 0; s.docs.forEach(x => { const d = x.data(); if (d.akhir?.dari !== aku_ && d.akhir?.waktu > (d.baca?.[aku_] || 0)) n++; });
+    const l = document.getElementById('lencana'); l.textContent = n; l.hidden = !n; }).catch(() => {});
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 });
 })();
