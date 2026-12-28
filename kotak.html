@@ -13,7 +13,7 @@ const uid = localStorage.getItem('uid'), aman = t => String(t ?? '').replace(/[&
 const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))), dari64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 const diblokir = () => JSON.parse(localStorage.getItem('blokir') || '[]');
 const idObrolan = lain => [uid, lain].sort().join('_');
-let db, berhenti;
+let db, berhenti, mintaKode = false;
 async function rahasia(lain){   // kunci bersama: hanya dua HP ini yang bisa membuatnya
   const s = await db.collection('kunci').doc(lain).get();
   if (!s.exists) return null;
@@ -30,13 +30,8 @@ function daftar(tab = 'pesan'){
   app.innerHTML = `<header><h1>Kotak Masuk</h1></header><div class="dua"><button id="tp">Pesan</button><button id="tn">Notifikasi</button></div><div id="list"><p class="info">Memuat...</p></div>`;
   $('t' + tab[0]).className = 'pilih'; $('tp').onclick = () => daftar(); $('tn').onclick = () => daftar('notif');
   const list = $('list'), gagal = e => list.innerHTML = `<p class="info">Gagal memuat (${aman(e.code || 'cek internet')}).</p>`;
-  if (tab === 'notif') {   // undangan room terbaru dari Chat Room
-    berhenti = db.collection('pesan').orderBy('waktu', 'desc').limit(50).onSnapshot(s => {
-      const u = s.docs.map(x => x.data().undangan).filter(Boolean);
-      list.innerHTML = u.map(x => `<a class="baris" href="${x.jenis === 'mabar' ? 'mabar' : 'dengar'}.html?gabung=${encodeURIComponent(x.rid)}"><div><b>${aman(x.host)} mengundang</b><p>${x.jenis === 'mabar' ? 'Main bareng' : 'Dengar Bersama'} • ${aman(x.nama)}</p></div><button>Gabung</button></a>`).join('') || '<p class="info">Belum ada notifikasi.</p>';
-    }, gagal);
-    return;
-  }
+  if (tab === 'notif') return pengumuman(list, gagal);
+  cekTitik();
   berhenti = db.collection('dm').where('orang', 'array-contains', uid).onSnapshot(async s => {
     const semua = s.docs.map(x => x.data()).sort((a, b) => b.akhir.waktu - a.akhir.waktu);
     const baris = await Promise.all(semua.map(async d => {
@@ -49,6 +44,65 @@ function daftar(tab = 'pesan'){
       return el; }));
     list.replaceChildren(...baris.filter(Boolean));
     if (!list.children.length) list.innerHTML = '<p class="info">Belum ada pesan.<br>Ketuk foto atau nama teman di Chat Room, lalu pilih “Kirim pesan”.</p>';
+  }, gagal);
+}
+/* ---- Pengumuman Owner ----
+   Setiap tulisan ditandatangani dengan kode owner (rahasia, hanya di HP owner). Yang tanda tangannya tidak cocok diabaikan.
+   Edit dan hapus = dokumen baru untuk id yang sama; dokumen lama tidak pernah diubah. */
+const OWNER = {kty:'EC', crv:'P-256', x:'p9JWAaYtGmtP3Fv53eyGFtHpKGRID8GaQNshOAdcIqo', y:'DQePBxGKTAIv7trGZB0qlS3fHD4aZqGwjKFbTiagqiI'}, ECDSA = {name:'ECDSA', namedCurve:'P-256'}, TANDA = {name:'ECDSA', hash:'SHA-256'};
+const naskah = d => new TextEncoder().encode(JSON.stringify([d.id, d.judul, d.isi, d.waktu, d.ubah, d.hapus]));
+const kunciOwner = d => crypto.subtle.importKey('jwk', {...OWNER, d}, ECDSA, false, ['sign']);
+async function sah(docs){   // versi terbaru tiap pengumuman, terbaru di atas
+  const pub = await crypto.subtle.importKey('jwk', OWNER, ECDSA, false, ['verify']), hasil = {};
+  for (const x of docs) { const d = x.data();
+    try { if (await crypto.subtle.verify(TANDA, pub, dari64(d.tt), naskah(d)) && !(hasil[d.id]?.ubah >= d.ubah)) hasil[d.id] = d; } catch {} }
+  return Object.values(hasil).filter(d => !d.hapus).sort((a, b) => b.waktu - a.waktu);
+}
+const sudahBaca = () => +localStorage.getItem('bacaPengumuman') || 0;
+const titik = ada => { const t = $('tn'); if (t) t.innerHTML = 'Notifikasi' + (ada ? ' <i style="display:inline-block"></i>' : ''); };
+function cekTitik(){ db.collection('pengumuman').get().then(async s => titik((await sah(s.docs)).some(d => d.waktu > sudahBaca()))).catch(() => {}); }
+async function pengumuman(list, gagal){
+  list.innerHTML = '<div id="owner"></div><div id="peng"><p class="info">Memuat...</p></div>';
+  let kunci = null, edit = null;
+  const gaya = 'width:100%;margin-top:8px;border-radius:14px';
+  const formOwner = () => {
+    $('owner').innerHTML = `<form id="fp" style="position:static;display:block;padding:12px 0"><b>Tulis pengumuman</b><input id="pj" maxlength="80" placeholder="Judul pengumuman" style="${gaya}"><textarea id="pi" maxlength="1000" rows="4" placeholder="Isi info" style="${gaya};background:#111;color:#fff;border:1px solid #444;padding:12px 16px;font:16px system-ui"></textarea><button class="pilih" style="${gaya}">Kirim Pengumuman</button><button type="button" id="pb" style="${gaya}" hidden>Batal edit</button></form>`;
+    $('pb').onclick = () => { edit = null; formOwner(); };
+    $('fp').onsubmit = async e => { e.preventDefault(); const judul = $('pj').value.trim(), isi = $('pi').value.trim();
+      if (!judul || !isi) return alert('Isi judul dan info dulu.');
+      if (await kirim({...(edit || {id:crypto.randomUUID(), waktu:Date.now()}), judul, isi, hapus:false})) { edit = null; formOwner(); } };
+  };
+  async function kirim(d){
+    try { const x = {id:d.id, judul:d.judul, isi:d.isi, waktu:d.waktu, ubah:Date.now(), hapus:d.hapus};
+      x.tt = b64(await crypto.subtle.sign(TANDA, kunci, naskah(x)));
+      await db.collection('pengumuman').add(x); return true;
+    } catch (e) { alert('Gagal mengirim (' + (e.code || 'cek internet') + ').'); return false; }
+  }
+  try { const d = localStorage.getItem('kodeOwner'); if (d) kunci = await kunciOwner(d); } catch {}
+  if (!$('owner')) return;
+  if (kunci) formOwner();
+  else if (mintaKode) {   // hanya muncul lewat alamat kotak.html?owner
+    $('owner').innerHTML = '<input id="ko" type="password" placeholder="Kode owner" style="width:100%;margin-top:12px"><button id="ok" class="pilih" style="width:100%;margin-top:8px">Aktifkan mode owner</button>';
+    $('ok').onclick = async () => { const d = $('ko').value.trim();
+      try { await kunciOwner(d); localStorage.setItem('kodeOwner', d); daftar('notif'); } catch { alert('Kode owner salah.'); } };
+  }
+  berhenti = db.collection('pengumuman').onSnapshot(async s => {
+    const semua = await sah(s.docs), kotak = $('peng');
+    if (!kotak) return;
+    kotak.replaceChildren(...semua.map(d => {
+      const el = document.createElement('article');
+      el.style.cssText = 'background:#151515;border-radius:16px;padding:14px;margin-top:10px;overflow-wrap:anywhere';
+      el.innerHTML = `<b>${aman(d.judul)}</b><p style="white-space:pre-wrap;margin:6px 0">${aman(d.isi)}</p><small style="color:#999">${new Date(d.waktu).toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'short'})}</small>`;
+      if (kunci) {
+        const e = document.createElement('button'), h = document.createElement('button'); e.textContent = 'Edit'; h.textContent = 'Hapus'; e.style.margin = h.style.margin = '10px 8px 0 0';
+        e.onclick = () => { edit = d; formOwner(); $('pj').value = d.judul; $('pi').value = d.isi; $('pb').hidden = false; scrollTo(0, 0); };
+        h.onclick = () => { if (confirm('Hapus pengumuman ini?')) kirim({...d, hapus:true}); };
+        el.append(document.createElement('br'), e, h);
+      }
+      return el; }));
+    if (!semua.length) kotak.innerHTML = '<p class="info">Belum ada pengumuman dari owner.</p>';
+    else localStorage.setItem('bacaPengumuman', Math.max(...semua.map(d => d.waktu)));
+    titik(false);
   }, gagal);
 }
 async function obrolan(lain, nama){
@@ -85,8 +139,9 @@ async function obrolan(lain, nama){
     db = (await Profil.dok(uid)).firestore;
     await Profil.siapkanKunci().catch(() => {});
     const q = new URLSearchParams(location.search), ke = q.get('ke');
+    mintaKode = q.has('owner');
     history.replaceState(null, '', location.pathname);
-    ke && ke !== uid ? obrolan(ke, q.get('nama') || 'Teman') : daftar();
+    ke && ke !== uid ? obrolan(ke, q.get('nama') || 'Teman') : daftar(mintaKode ? 'notif' : 'pesan');
   } catch { app.innerHTML = '<p class="info">Tidak bisa tersambung. Cek internet lalu muat ulang.</p>'; }
 })();
 </script></body></html>
