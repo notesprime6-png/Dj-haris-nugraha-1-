@@ -69,10 +69,13 @@ async function ambilVideo(uid, video){
 function kirim(){   // kirim kalau ada perubahan yang belum sampai; gagal = dicoba lagi di halaman berikutnya
   const jalan = antre.then(async () => {
     const p = baca(), versi = ambil('profil_ubah') || '1';
-    if (!p || ambil('profil_terkirim2') === versi) return;
+    if (!p || ambil('profil_terkirim3') === versi) return;
     const isi = {nama:p.nama, bio:p.bio || '', foto:p.foto || '', gabung:p.gabung};
     const b = await window.Profil.banner(), uid = ambil('uid');
     const ref = await dok(uid);
+    // foto & nama di Papan skor ikut diperbarui, tanpa harus main lagi (not-found = belum pernah main)
+    await tunggu(ref.firestore.collection('papanSkor').doc(uid).update({nama:p.nama.slice(0, 24), foto:p.mini || ''}))
+      .catch(e => { if (e.code !== 'not-found' && e.code !== 'permission-denied') throw e; });
     let gagalVideo = null;
     if (b && b.type === 'video/mp4') {
       if (b.size > 3 * 1024 * 1024) gagalVideo = Object.assign(new Error('besar'), {code:'video lebih dari 3 MB, pilih ulang yang lebih kecil'});
@@ -86,7 +89,7 @@ function kirim(){   // kirim kalau ada perubahan yang belum sampai; gagal = dico
     }));
     if (gagalVideo) throw gagalVideo;   // profil lain tetap tersimpan, video dicoba lagi nanti
     await hapusVideo(ref, uid, sebelum, isi.video ? isi.video.n : 0);
-    set('profil_terkirim2', versi);
+    set('profil_terkirim3', versi);
   });
   antre = jalan.catch(e => console.warn('profil belum tersimpan online', e.code || e.message));
   return jalan;
@@ -131,7 +134,7 @@ window.Profil = {
       await tunggu(ref.delete());
     }
     catch (e) { if (e.code !== 'permission-denied') throw e; }
-    await this.banner(null).catch(() => {}); ['profil', 'nama', 'keluar', 'profil_ubah', 'profil_terkirim', 'profil_terkirim2', 'banner', 'banner_v'].forEach(k => localStorage.removeItem(k)); location.replace('login.html'); },
+    await this.banner(null).catch(() => {}); ['profil', 'nama', 'keluar', 'profil_ubah', 'profil_terkirim', 'profil_terkirim3', 'banner', 'banner_v'].forEach(k => localStorage.removeItem(k)); location.replace('login.html'); },
   simpan(x){ x.gabung = x.gabung || simpanan()?.gabung || Date.now(); localStorage.setItem('profil', JSON.stringify(x)); localStorage.setItem('nama', x.nama); localStorage.removeItem('keluar'); tandai(); bolehKirim(); },
   keluar(){ localStorage.setItem('keluar', '1'); location.replace('login.html'); },   // data tetap disimpan
   cek(nama, umur){
@@ -215,19 +218,50 @@ addEventListener('DOMContentLoaded', () => {
   const rumah = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>';
   document.body.insertAdjacentHTML('beforeend', `<style>
   body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
-  #nav{position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:420px;margin:auto;z-index:9000;display:flex;padding:5px;border-radius:99px;background:#1b1c1ecc;border:1px solid #ffffff38;box-shadow:0 8px 24px #000a}
-  #nav a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;margin:0;border:0;color:#fff;text-decoration:none;font:700 11px Manrope,sans-serif}
-  #sorot{position:absolute;top:5px;bottom:5px;left:5px;width:calc(50% - 5px);border-radius:99px;background:#ffffff26;transition:transform .3s cubic-bezier(.3,1.3,.5,1),scale .15s,background .15s}
-  #sorot.geser{scale:1.08 1.18;background:#ffffff70}
-  </style><nav id="nav"><span id="sorot" style="transform:translateX(${aktif * 100}%)"></span>
+  #nav{position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:420px;margin:auto;z-index:9000;display:flex;padding:5px;border-radius:99px;touch-action:none;user-select:none;-webkit-user-select:none;
+    background:linear-gradient(180deg,#ffffff1f,#ffffff08 45%,#00000030),#16181c99;-webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);
+    border:1px solid #ffffff2e;box-shadow:inset 0 1px 1px #ffffff55,inset 0 -1px 2px #ffffff1a,0 10px 30px #000b}
+  #nav a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;margin:0;border:0;color:#fff;text-decoration:none;font:700 11px Manrope,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-drag:none}
+  #sorot{position:absolute;top:5px;bottom:5px;left:5px;right:50%;border-radius:99px;pointer-events:none;
+    background:linear-gradient(180deg,#ffffff4d,#ffffff1a 55%,#ffffff33);box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 2px #fff5,inset 0 0 10px #ffffff26,0 2px 8px #0006;
+    transition:left .3s cubic-bezier(.3,1.35,.5,1),right .3s cubic-bezier(.3,1.35,.5,1),transform .2s}
+  #nav{-webkit-touch-callout:none}#nav a>*{transition:transform .2s cubic-bezier(.3,1.6,.5,1)}#nav a.kena>*{transform:scale(1.25)}
+  #sorot.cair{transform:scale(1.14,1.42);z-index:2;background:radial-gradient(ellipse at center,#ffffff05 45%,#ffffff38 100%);box-shadow:inset 0 0 0 1px #fffc,inset 6px 0 10px #ffffff70,inset -6px 0 10px #ffffff70,0 6px 18px #000a}
+  </style><nav id="nav"><span id="sorot" style="left:${aktif ? '50%' : '5px'};right:${aktif ? '5px' : '50%'}"></span>
   <a href="index.html">${rumah}Beranda</a><a href="profil.html">${avatar(p.nama, p.mini, 24)}Profil</a></nav>`);
-  document.querySelectorAll('#nav a').forEach((a, n) => a.onclick = e => {
-    e.preventDefault();
-    if (n === aktif) return scrollTo({top:0, behavior:'smooth'});
-    const s = document.getElementById('sorot');
-    s.classList.add('geser'); s.style.transform = `translateX(${n * 100}%)`;
-    setTimeout(() => location.href = a.getAttribute('href'), 260);
-  });
+  const nav = document.getElementById('nav'), sorot = document.getElementById('sorot'), tab = [...nav.querySelectorAll('a')];
+  const taruh = n => { sorot.style.left = n ? '50%' : '5px'; sorot.style.right = n ? '5px' : '50%'; };
+  const pergi = n => {
+    if (n === aktif) { taruh(n); return scrollTo({top:0, behavior:'smooth'}); }
+    // efek cairan: sisi depan melaju dulu, sisi belakang menyusul, jadi sorotan melar lalu mengerut
+    sorot.style.transition = n ? 'right .28s ease-out,left .5s cubic-bezier(.5,0,.3,1.4),transform .2s' : 'left .28s ease-out,right .5s cubic-bezier(.5,0,.3,1.4),transform .2s';
+    sorot.classList.add('cair'); taruh(n);
+    setTimeout(() => sorot.classList.remove('cair'), 360);
+    setTimeout(() => location.href = tab[n].getAttribute('href'), 520);
+  };
+  // gaya iOS: sentuh = gelembung mengembang di bawah jari, geser = mengikuti, lepas = menempel ke tombol terdekat
+  let pegang = false, lalu = 0;
+  const ikuti = e => {
+    const r = nav.getBoundingClientRect(), lebar = r.width / 2 - 5, x = Math.max(5, Math.min(r.width - 5 - lebar, e.clientX - r.left - lebar / 2));
+    const laju = Math.min(.18, Math.abs(e.clientX - lalu) / 90); lalu = e.clientX;
+    sorot.style.left = x + 'px'; sorot.style.right = (r.width - 2 - x - lebar) + 'px';
+    sorot.style.transform = `scale(${1.14 + laju},${1.42 - laju})`;   // makin cepat digeser, makin gepeng memanjang
+    tab.forEach((a, n) => a.classList.toggle('kena', (e.clientX - r.left > r.width / 2) === !!n));
+  };
+  const lepas = () => { pegang = false; sorot.classList.remove('cair'); sorot.style.transition = sorot.style.transform = ''; tab.forEach(a => a.classList.remove('kena')); };
+  nav.onpointerdown = e => {
+    pegang = true; lalu = e.clientX; nav.setPointerCapture(e.pointerId); sorot.classList.add('cair');
+    sorot.style.transition = 'left .12s ease-out,right .12s ease-out,transform .2s'; ikuti(e);
+  };
+  nav.onpointermove = e => { if (pegang) { sorot.style.transition = 'transform .15s'; ikuti(e); } };
+  nav.onpointerup = e => {
+    if (!pegang) return;
+    const r = nav.getBoundingClientRect(), n = e.clientX - r.left > r.width / 2 ? 1 : 0;
+    lepas(); pergi(n);
+  };
+  nav.onpointercancel = () => { if (pegang) { lepas(); taruh(aktif); } };
+  nav.oncontextmenu = e => e.preventDefault();
+  tab.forEach((a, n) => a.onclick = e => { e.preventDefault(); if (!e.detail) pergi(n); });   // !detail: dari keyboard
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 });
 })();
