@@ -6,6 +6,8 @@ button{background:#222;color:#fff;border:0;border-radius:99px;padding:10px 16px;
 i{width:10px;height:10px;border-radius:50%;background:#ff3b30}.info{color:#999;text-align:center;padding:30px 10px}
 #isi{display:flex;flex-direction:column}.b{align-self:flex-start;max-width:80%;background:#1f2023;border-radius:18px;padding:9px 13px;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}.b.aku{align-self:flex-end;background:#FFE600;color:#000}
 form{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:auto;display:flex;gap:8px;padding:10px;background:#000}input{flex:1;min-width:0;background:#111;color:#fff;border:1px solid #444;border-radius:99px;padding:12px 16px;font-size:16px}
+#f{background:rgba(40,35,15,.45);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border:1px solid rgba(255,215,0,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 8px 32px rgba(0,0,0,.35);border-radius:999px;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px}#f input{background:transparent;border:0;margin:0}#f button{background:rgba(40,35,15,.65);color:#FFE600;border:1px solid rgba(255,215,0,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.15);border-radius:999px}
+body.obrolan header h1{text-align:left}body.obrolan header>span{display:flex;cursor:pointer}
 body.obrolan #nav{display:none}body.obrolan main{padding-bottom:80px}[hidden]{display:none!important}</style><script src="profil.js"></script></head><body><main id="app"></main>
 <script>
 const $ = id => document.getElementById(id), app = $('app'), saya = Profil.get();
@@ -13,7 +15,47 @@ const uid = localStorage.getItem('uid'), aman = t => String(t ?? '').replace(/[&
 const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))), dari64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 const diblokir = () => JSON.parse(localStorage.getItem('blokir') || '[]');
 const idObrolan = lain => [uid, lain].sort().join('_');
-let db, berhenti, mintaKode = false;
+let db, berhenti, mintaKode = false, admin = null;
+const GEMINI_API_KEY = "AQ.Ab8RN6JJI4NKu4hhciBrSmbJKx6x83m-ouuWxWgvo4CfnAQ2fw";
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const UMUR_AI = 18;   // syarat Gemini API: tidak untuk pengguna di bawah 18 tahun
+const PERINTAH_AI = `Kamu membalas chat sebagai admin website fans DJ Haris Nugraha.
+DATA (jangan mengarang di luar ini):
+- Website ini website fans / pencinta DJ Haris Nugraha.
+- Fitur: Beranda, Kotak Masuk, Profil, Chat Room, Obrolan ruang, dengar lagu DJ Haris Nugraha, chat pribadi.
+- Yang mengembangkan website: Putt, dia sendiri yang membuatnya. "Putt" nama panggilan. Kalau ditanya nama lengkapnya, jawab tetap Putt karena owner tidak memberi tahu nama sebenarnya. Jangan pernah mengarang nama lengkap.
+- Pemilik lagu/musik: Haris Nugraha alias DJ Haris Nugraha. Pasangannya: Rani Sagita.
+- Musik ini BUKAN dikembangkan Putt. Putt hanya membantu karya DJ Haris Nugraha lewat website ini.
+- Hal soal website yang tidak ada di data: bilang belum tahu, tunggu admin asli.
+GAYA: bahasa Indonesia santai dan ramah seperti admin, 1-3 kalimat, sesekali pakai "wak". Bisa ngobrol santai dan curhat: dengarkan dulu, empati, jangan langsung ceramah atau menghakimi, lalu tanya balik (misal "terus gimana wak?", "lu sendiri gimana?"). Topik ringan: musik, DJ Haris Nugraha, keseharian, perasaan.
+Jangan menyebut dirimu AI kalau tidak ditanya. Kalau ditanya apakah kamu AI atau bot, jawab jujur bahwa kamu asisten AI.
+Kalau ada tanda ingin menyakiti diri atau dalam bahaya, tenangkan, ajak segera bicara dengan orang dewasa terpercaya, dan sarankan hubungi layanan darurat 119.`;
+async function idAdmin(){   // dicatat oleh HP owner, ditandatangani dengan kode owner
+  const s = await db.collection('pengumuman').get();
+  return (await sah(s.docs, true)).find(d => d.id === '__admin__');
+}
+async function daftarkanAdmin(){
+  const kode = localStorage.getItem('kodeOwner');
+  if (!kode || admin?.judul === uid) return;
+  const x = {id:'__admin__', judul:uid, isi:saya.nama, waktu:0, ubah:Date.now(), hapus:true};
+  x.tt = b64(await crypto.subtle.sign(TANDA, await kunciOwner(kode), naskah(x)));
+  await db.collection('pengumuman').add(x); admin = x;
+}
+async function tanyaAI(riwayat){
+  const isi = [];
+  for (const m of riwayat.slice(-12)) {   // gabungkan giliran berurutan; harus diawali pesan user
+    const akhir = isi[isi.length - 1];
+    if (akhir?.role === m.role) akhir.parts[0].text += '\n' + m.text;
+    else if (isi.length || m.role === 'user') isi.push({role:m.role, parts:[{text:m.text}]});
+  }
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {method:'POST',
+    headers:{'Content-Type':'application/json', 'x-goog-api-key':GEMINI_API_KEY},
+    body:JSON.stringify({systemInstruction:{parts:[{text:PERINTAH_AI}]}, contents:isi})});
+  if (!r.ok) throw new Error(r.status);
+  const j = await r.json(), teks = j.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('').trim();
+  if (!teks) throw new Error('kosong');
+  return teks;
+}
 async function rahasia(lain){   // kunci bersama: hanya dua HP ini yang bisa membuatnya
   const s = await db.collection('kunci').doc(lain).get();
   if (!s.exists) return null;
@@ -27,11 +69,15 @@ const foto = async u => (await db.collection('profil').doc(u).get().catch(() => 
 
 function daftar(tab = 'pesan'){
   berhenti?.(); document.body.classList.remove('obrolan');
-  app.innerHTML = `<header><h1>Kotak Masuk</h1></header><div class="dua"><button id="tp">Pesan</button><button id="tn">Notifikasi</button></div><div id="list"><p class="info">Memuat...</p></div>`;
+  app.innerHTML = `<header><h1>Kotak Masuk</h1></header><div class="dua"><button id="tp">Pesan</button><button id="tn">Notifikasi</button></div><div id="adm"></div><div id="list"><p class="info">Memuat...</p></div>`;
   $('t' + tab[0]).className = 'pilih'; $('tp').onclick = () => daftar(); $('tn').onclick = () => daftar('notif');
   const list = $('list'), gagal = e => list.innerHTML = `<p class="info">Gagal memuat (${aman(e.code || 'cek internet')}).</p>`;
   if (tab === 'notif') return pengumuman(list, gagal);
   cekTitik();
+  if (admin && admin.judul !== uid) {
+    $('adm').innerHTML = `<button class="baris">${Profil.avatar(admin.isi, '', 48)}<div><b>Chat Admin</b><p>${aman(admin.isi)}</p></div></button>`;
+    $('adm').firstChild.onclick = () => obrolan(admin.judul, admin.isi);
+  }
   berhenti = db.collection('dm').where('orang', 'array-contains', uid).onSnapshot(async s => {
     const semua = s.docs.map(x => x.data()).sort((a, b) => b.akhir.waktu - a.akhir.waktu);
     const baris = await Promise.all(semua.map(async d => {
@@ -52,11 +98,11 @@ function daftar(tab = 'pesan'){
 const OWNER = {kty:'EC', crv:'P-256', x:'p9JWAaYtGmtP3Fv53eyGFtHpKGRID8GaQNshOAdcIqo', y:'DQePBxGKTAIv7trGZB0qlS3fHD4aZqGwjKFbTiagqiI'}, ECDSA = {name:'ECDSA', namedCurve:'P-256'}, TANDA = {name:'ECDSA', hash:'SHA-256'};
 const naskah = d => new TextEncoder().encode(JSON.stringify([d.id, d.judul, d.isi, d.waktu, d.ubah, d.hapus]));
 const kunciOwner = d => crypto.subtle.importKey('jwk', {...OWNER, d}, ECDSA, false, ['sign']);
-async function sah(docs){   // versi terbaru tiap pengumuman, terbaru di atas
+async function sah(docs, semua){   // versi terbaru tiap pengumuman, terbaru di atas
   const pub = await crypto.subtle.importKey('jwk', OWNER, ECDSA, false, ['verify']), hasil = {};
   for (const x of docs) { const d = x.data();
     try { if (await crypto.subtle.verify(TANDA, pub, dari64(d.tt), naskah(d)) && !(hasil[d.id]?.ubah >= d.ubah)) hasil[d.id] = d; } catch {} }
-  return Object.values(hasil).filter(d => !d.hapus).sort((a, b) => b.waktu - a.waktu);
+  return Object.values(hasil).filter(d => semua || !d.hapus).sort((a, b) => b.waktu - a.waktu);
 }
 // link http/https di isi pengumuman jadi bisa diklik; teks lain tetap di-escape
 const tautan = t => String(t ?? '').split(/(https?:\/\/[^\s<>"']+)/).map((bagian, n) => {
@@ -113,29 +159,43 @@ async function pengumuman(list, gagal){
 }
 async function obrolan(lain, nama){
   berhenti?.(); document.body.classList.add('obrolan');
-  app.innerHTML = `<header><button id="bk" aria-label="Kembali">‹</button><h1>${aman(nama)}</h1><button id="bl"></button></header><div id="isi"><p class="info">Memuat...</p></div><form id="f" hidden><input id="teks" maxlength="300" placeholder="Tulis pesan" autocomplete="off"><button class="pilih">Kirim</button></form>`;
+  app.innerHTML = `<header><button id="bk" aria-label="Kembali">‹</button><span id="hf" data-orang="${aman(nama)}" data-uid="${aman(lain)}">${Profil.avatar(nama, '', 40)}</span><h1>${aman(nama)}</h1><button id="bl"></button></header><div id="isi"><p class="info">Memuat...</p></div><form id="f" hidden><input id="teks" maxlength="300" placeholder="Tulis pesan" autocomplete="off"><button class="pilih">Kirim</button></form>`;
   $('bk').onclick = () => daftar();
   const tombol = () => $('bl').textContent = diblokir().includes(lain) ? 'Buka blokir' : 'Blokir';
   $('bl').onclick = () => { const b = diblokir(); localStorage.setItem('blokir', JSON.stringify(b.includes(lain) ? b.filter(x => x !== lain) : [...b, lain])); obrolan(lain, nama); };
   tombol();
+  foto(lain).then(f => { if (f && $('hf')?.dataset.uid === lain) $('hf').innerHTML = Profil.avatar(nama, f, 40); });
   if (diblokir().includes(lain)) return $('isi').innerHTML = '<p class="info">Kamu memblokir orang ini.</p>';
   try {
     const k = await rahasia(lain);
     if (!k) return $('isi').innerHTML = '<p class="info">Temanmu belum membuka website versi baru, jadi belum bisa menerima pesan.</p>';
     const ref = db.collection('dm').doc(idObrolan(lain));
+    const keAdmin = admin?.judul === lain && uid !== lain, pakaiAI = keAdmin && saya.umur >= UMUR_AI;
+    let riwayat = [], sibuk = false;
+    if (keAdmin) $('isi').insertAdjacentHTML('beforebegin', `<p id="ket" style="color:#999;font-size:12px;text-align:center">${pakaiAI ? 'Dibalas otomatis oleh asisten AI. Pesanmu diproses Google, jangan kirim data pribadi.' : 'Pesanmu akan dibaca admin.'}</p>`);
+    const kirimPesan = async (dari, t, ai) => {
+      const m = {dari, waktu:Date.now(), ...(ai ? {ai:true} : {}), ...await sandikan(k, t)};
+      await ref.set({orang:[uid, lain].sort(), nama:{[uid]:saya.nama, [lain]:nama}, akhir:m}, {merge:true});
+      await ref.collection('pesan').add(m);
+    };
     $('f').hidden = false;
     berhenti = ref.collection('pesan').orderBy('waktu').limitToLast(100).onSnapshot(async s => {
       const isi = await Promise.all(s.docs.map(async x => { const m = x.data(), el = document.createElement('div'); el.className = 'b' + (m.dari === uid ? ' aku' : ''); el.textContent = await bukaSandi(k, m); return el; }));
       if (!$('isi')) return;
+      riwayat = s.docs.map((x, n) => ({role:x.data().dari === uid ? 'user' : 'model', text:isi[n].textContent}));
       $('isi').replaceChildren(...isi); scrollTo(0, document.body.scrollHeight);
       if (isi.length) ref.set({baca:{[uid]:Date.now()}}, {merge:true}).catch(() => {});
     });
     $('f').onsubmit = async e => {
       e.preventDefault(); const t = $('teks').value.trim(); if (!t) return; $('teks').value = '';
-      try { const m = {dari:uid, waktu:Date.now(), ...await sandikan(k, t)};
-        await ref.set({orang:[uid, lain].sort(), nama:{[uid]:saya.nama, [lain]:nama}, akhir:m}, {merge:true});
-        await ref.collection('pesan').add(m);
-      } catch (err) { $('teks').value = t; alert('Pesan gagal terkirim (' + (err.code || 'cek internet') + ').'); }
+      const sebelum = riwayat;
+      try { await kirimPesan(uid, t); }
+      catch (err) { $('teks').value = t; return alert('Pesan gagal terkirim (' + (err.code || 'cek internet') + ').'); }
+      if (!pakaiAI || sibuk) return;
+      sibuk = true; const ket = $('ket'), asal = ket.textContent; ket.textContent = 'sedang mengetik...';
+      try { await kirimPesan(lain, await tanyaAI([...sebelum, {role:'user', text:t}]), true); ket.textContent = asal; }
+      catch { ket.textContent = 'Balasan otomatis lagi tidak bisa dipakai, tunggu admin asli ya.'; }
+      sibuk = false;
     };
   } catch (e) { $('isi').innerHTML = `<p class="info">Gagal membuka obrolan (${aman(e.code || 'cek internet')}).</p>`; }
 }
@@ -144,6 +204,8 @@ async function obrolan(lain, nama){
   try {
     db = (await Profil.dok(uid)).firestore;
     await Profil.siapkanKunci().catch(() => {});
+    admin = await idAdmin().catch(() => null);
+    await daftarkanAdmin().catch(() => {});
     const q = new URLSearchParams(location.search), ke = q.get('ke');
     mintaKode = q.has('owner');
     history.replaceState(null, '', location.pathname);
