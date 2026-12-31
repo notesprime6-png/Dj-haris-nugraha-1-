@@ -16,9 +16,8 @@ const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))), dari64 = t => 
 const diblokir = () => JSON.parse(localStorage.getItem('blokir') || '[]');
 const idObrolan = lain => [uid, lain].sort().join('_');
 let db, berhenti, mintaKode = false, admin = null;
-const GEMINI_API_KEY = "AQ.Ab8RN6JJI4NKu4hhciBrSmbJKx6x83m-ouuWxWgvo4CfnAQ2fw";
-const GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const UMUR_AI = 18;   // syarat Gemini API: tidak untuk pengguna di bawah 18 tahun
+const AI_URL = 'https://harisnugraha.ppp693474.workers.dev';   // Cloudflare Worker; key Groq disimpan di sana
+const UMUR_AI = 18;   // balasan otomatis hanya untuk pengguna 18 tahun ke atas
 const PERINTAH_AI = `Kamu membalas chat sebagai admin website fans DJ Haris Nugraha.
 DATA (jangan mengarang di luar ini):
 - Website ini website fans / pencinta DJ Haris Nugraha.
@@ -42,18 +41,13 @@ async function daftarkanAdmin(){
   await db.collection('pengumuman').add(x); admin = x;
 }
 async function tanyaAI(riwayat){
-  const isi = [];
-  for (const m of riwayat.slice(-12)) {   // gabungkan giliran berurutan; harus diawali pesan user
-    const akhir = isi[isi.length - 1];
-    if (akhir?.role === m.role) akhir.parts[0].text += '\n' + m.text;
-    else if (isi.length || m.role === 'user') isi.push({role:m.role, parts:[{text:m.text}]});
-  }
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {method:'POST',
-    headers:{'Content-Type':'application/json', 'x-goog-api-key':GEMINI_API_KEY},
-    body:JSON.stringify({systemInstruction:{parts:[{text:PERINTAH_AI}]}, contents:isi})});
-  if (!r.ok) throw new Error(r.status);
-  const j = await r.json(), teks = j.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('').trim();
-  if (!teks) throw new Error('kosong');
+  const pesan = riwayat.slice(-12).map(m => ({role:m.role === 'user' ? 'user' : 'assistant', content:m.text}));
+  const r = await fetch(AI_URL, {method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({messages:[{role:'system', content:PERINTAH_AI}, ...pesan]})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`error ${r.status}${j.error?.code ? ' ' + j.error.code : ''}: ${String(j.error?.message || '').slice(0, 160)}`);
+  const teks = j.choices?.[0]?.message?.content?.trim();
+  if (!teks) throw new Error('jawaban kosong');
   return teks;
 }
 async function rahasia(lain){   // kunci bersama: hanya dua HP ini yang bisa membuatnya
@@ -172,7 +166,7 @@ async function obrolan(lain, nama){
     const ref = db.collection('dm').doc(idObrolan(lain));
     const keAdmin = admin?.judul === lain && uid !== lain, pakaiAI = keAdmin && saya.umur >= UMUR_AI;
     let riwayat = [], sibuk = false;
-    if (keAdmin) $('isi').insertAdjacentHTML('beforebegin', `<p id="ket" style="color:#999;font-size:12px;text-align:center">${pakaiAI ? 'Dibalas otomatis oleh asisten AI. Pesanmu diproses Google, jangan kirim data pribadi.' : 'Pesanmu akan dibaca admin.'}</p>`);
+    if (keAdmin) $('isi').insertAdjacentHTML('beforebegin', `<p id="ket" style="color:#999;font-size:12px;text-align:center">${pakaiAI ? 'Dibalas otomatis oleh asisten AI. Pesanmu diproses Groq, jangan kirim data pribadi.' : 'Pesanmu akan dibaca admin.'}</p>`);
     const kirimPesan = async (dari, t, ai) => {
       const m = {dari, waktu:Date.now(), ...(ai ? {ai:true} : {}), ...await sandikan(k, t)};
       await ref.set({orang:[uid, lain].sort(), nama:{[uid]:saya.nama, [lain]:nama}, akhir:m}, {merge:true});
@@ -194,7 +188,8 @@ async function obrolan(lain, nama){
       if (!pakaiAI || sibuk) return;
       sibuk = true; const ket = $('ket'), asal = ket.textContent; ket.textContent = 'sedang mengetik...';
       try { await kirimPesan(lain, await tanyaAI([...sebelum, {role:'user', text:t}]), true); ket.textContent = asal; }
-      catch { ket.textContent = 'Balasan otomatis lagi tidak bisa dipakai, tunggu admin asli ya.'; }
+      catch (err) { ket.textContent = 'Balasan otomatis lagi tidak bisa dipakai, tunggu admin asli ya.'
+        + ` (${err.code || err.message})`; }
       sibuk = false;
     };
   } catch (e) { $('isi').innerHTML = `<p class="info">Gagal membuka obrolan (${aman(e.code || 'cek internet')}).</p>`; }
